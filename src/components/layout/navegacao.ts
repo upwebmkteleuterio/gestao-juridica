@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Kanban,
   LayoutDashboard,
   Radar,
@@ -58,6 +59,12 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
         icone: Users,
         perfis: ["admin", "advogado"],
       },
+      {
+        para: "/relatorios",
+        rotulo: "Relatórios",
+        icone: BarChart3,
+        perfis: ["admin"],
+      },
     ],
   },
 ];
@@ -72,4 +79,5 @@ export const DESCRICAO_MODULOS: Record<string, string> = {
     "Monitoramento das capturas oficiais, OABs e auditoria dos payloads.",
   "/equipe":
     "Cadastro da equipe, elegibilidade e controle de carga operacional.",
+  "/relatorios": "Acompanhamento da produção semanal da equipe.",
 };

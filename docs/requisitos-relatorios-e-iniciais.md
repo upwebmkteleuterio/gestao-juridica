@@ -1,7 +1,8 @@
 # Requisitos — Relatórios de produção e Módulo de iniciais
 
 Levantamento feito a partir dos áudios do cliente (Dr. Gabriel) e das respostas do
-Maicon. Status: **escopo em definição** — nada implementado ainda.
+Maicon. Status: **frente A (relatórios semanais) implementada em 19/11/2026**; frente
+B (módulo de iniciais) ainda não iniciada.
 
 ## 1. O que o cliente pediu, em duas frentes
 
@@ -61,16 +62,23 @@ sai da contagem da semana (a data de conclusão é limpa).
 - Status: pendente para ser feita → protocolada. **Só entra como feita com o
   protocolo anexado.**
 
-## 4. Em aberto (aguardando resposta)
+## 4. Decisões complementares (respondidas em 19/11/2026)
 
-1. Lista de tipos de peça da aba de iniciais (sugestão: Petição inicial,
-   Defesa/contestação, Recurso, Outro com campo livre).
-2. Prazo: contar na marcação de "Protocolado" (padrão atual) ou contar só quando
-   houver protocolo anexado? (sugestão: contar na marcação e mostrar uma coluna
-   indicando se veio com protocolo)
-3. Quem enxerga a área de Relatórios: só o admin (sugestão) ou todos?
-4. Na aba de iniciais, o advogado vê apenas as dele ou as de todos (o escritório é
-   colaborativo)?
+1. Tipos de peça da aba de iniciais: Petição inicial, Defesa/contestação, Recurso e
+   Outro com campo livre (o terceiro item veio do áudio como "força" e foi
+   interpretado como Recurso — confirmar).
+2. Prazo: contar quando o advogado marca "Protocolado" (padrão atual do sistema),
+   com uma coluna indicando quantos vieram com comprovante anexado. Se ele pedir
+   outro formato depois, muda.
+3. Quem enxerga a área de Relatórios: só o gestor (padrão já usado no sistema para
+   áreas exclusivas).
+4. Aba de iniciais: todo mundo lança; para o advogado a tela abre filtrada nas
+   dele, podendo trocar para ver as de todos (escritório colaborativo).
+5. Semana: domingo a sábado, fuso de São Paulo.
+6. Proteção da área de relatórios: mesmo padrão do DJEN (item de menu por perfil +
+   rota protegida que redireciona). Sem engenharia de segurança adicional — a
+   função de agregação no banco é executável por usuário autenticado, coerente com
+   o modelo colaborativo do escritório.
 
 ## 5. Escopo a orçar
 

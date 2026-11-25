@@ -9,3 +9,4 @@ export * from "./tarefaPrazo";
 export * from "./configuracaoSistema";
 export * from "./eventoAuditoria";
 export * from "./distribuicao";
+export * from "./relatorio";

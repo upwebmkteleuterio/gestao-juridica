@@ -1,0 +1,1 @@
+grant execute on function public.relatorio_producao_semanal(timestamptz, timestamptz) to authenticated

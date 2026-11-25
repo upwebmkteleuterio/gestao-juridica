@@ -1,0 +1,1 @@
+create index if not exists tarefas_concluido_em_idx on public.tarefas_prazos (concluido_em desc)

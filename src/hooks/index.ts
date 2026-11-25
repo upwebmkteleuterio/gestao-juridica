@@ -10,3 +10,4 @@ export * from "./useTarefasPrazos";
 export * from "./useConfiguracoes";
 export * from "./useEventosAuditoria";
 export * from "./useSessao";
+export * from "./useRelatorios";

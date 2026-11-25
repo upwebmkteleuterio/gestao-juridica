@@ -14,6 +14,7 @@ import PainelIntimacoes from "./pages/PainelIntimacoes";
 import EsteiraPrazos from "./pages/EsteiraPrazos";
 import DjenMonitor from "./pages/DjenMonitor";
 import Equipe from "./pages/Equipe";
+import Relatorios from "./pages/Relatorios";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -61,6 +62,7 @@ const App = () => (
             <Route element={<ProtectedRoute somenteAdmin />}>
               <Route path="/equipe/novo" element={<Equipe />} />
               <Route path="/equipe/advogado/:id" element={<Equipe />} />
+              <Route path="/relatorios" element={<Relatorios />} />
             </Route>
           </Route>
           <Route path="*" element={<NotFound />} />

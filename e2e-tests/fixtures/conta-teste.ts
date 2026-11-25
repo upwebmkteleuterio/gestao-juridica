@@ -210,6 +210,19 @@ export async function criarTarefaTeste(input: {
   return data.id;
 }
 
+/** Conclui a tarefa de teste; o gatilho do banco registra a data de conclusão. */
+export async function concluirTarefaTeste(tarefaId: string): Promise<void> {
+  const supabase = clienteAdmin();
+  const { error } = await comTimeout(
+    supabase
+      .from("tarefas_prazos")
+      .update({ etapa_kanban: "concluido" })
+      .eq("id", tarefaId),
+    "update tarefas_prazos (concluir tarefa de teste)",
+  );
+  if (error) throw new Error(`Falha ao concluir tarefa de teste: ${error.message}`);
+}
+
 /** Remove o usuário de teste (e, em cascata, o cadastro em advogados). */
 export async function removerContaTeste(
   conta: ContaTeste | null | undefined,
