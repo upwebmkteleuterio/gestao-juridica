@@ -43,6 +43,7 @@ import {
   useReativarIntimacao,
   useRegistrarEvento,
 } from "@/hooks";
+import { copiarTexto } from "@/lib/areaTransferencia";
 import { contarDiasUteis } from "@/lib/datas";
 import { formatarData, formatarDataHora, formatarNumeroProcesso } from "@/lib/format";
 import { normalizarNumero, TIPOS_NUMERACAO } from "@/lib/numeracao";
@@ -146,10 +147,13 @@ export function DetalhePublicacaoPanel({
   }, [payload]);
 
   function copiar(valor: string, mensagem: string) {
-    navigator.clipboard
-      ?.writeText(valor)
-      .then(() => toast.success(mensagem))
-      .catch(() => toast.error("Não foi possível copiar."));
+    void copiarTexto(valor).then((copiado) => {
+      if (copiado) {
+        toast.success(mensagem);
+        return;
+      }
+      toast.error("Não foi possível copiar.");
+    });
   }
 
   function auditar(acaoNome: string, antes: string | null, depois: string | null) {

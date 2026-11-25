@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Copy, Download } from "lucide-react";
 import { Alert, Badge, Button, EmptyState, ErrorState, KpiCard, PageHeading, Panel, PanelHeader, Skeleton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TableWrap } from "@/components/kit";
+import { ResumoProducaoModal } from "@/components/relatorios";
 import { useProducaoSemanal } from "@/hooks";
 import { useUiStore } from "@/store";
 import { baixarArquivo, gerarCsv } from "@/lib/exportar";
@@ -24,6 +25,7 @@ export default function Relatorios() {
   const setFiltroEsteira = useUiStore((estado) => estado.setFiltroEsteira);
   const setFiltroIniciais = useUiStore((estado) => estado.setFiltroIniciais);
   const [semana, setSemana] = useState(() => obterSemana(new Date()));
+  const [resumo, setResumo] = useState<{ advogadoId: string | null } | null>(null);
   const atual = obterSemana(new Date());
   const anterior = semanaAnterior(semana);
   const seguinte = proximaSemana(semana);
@@ -39,6 +41,7 @@ export default function Relatorios() {
         <Button variant="secondary" onClick={() => setSemana(semanaAnterior(semana))} aria-label="Semana anterior"><ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />Semana anterior</Button>
         <Button variant="secondary" disabled={semana.inicio === atual.inicio} onClick={() => setSemana(atual)}>Semana atual</Button>
         <Button variant="secondary" disabled={seguinte.inicio.slice(0, 10) > atual.inicio.slice(0, 10)} onClick={() => setSemana(seguinte)} aria-label="Semana seguinte">Semana seguinte<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></Button>
+        <Button variant="secondary" disabled={!dados || consulta.isError} onClick={() => setResumo({ advogadoId: null })}><Copy className="h-3.5 w-3.5" aria-hidden="true" />Copiar resumo da equipe</Button>
         <Button variant="primary" disabled={!dados || consulta.isError} onClick={() => dados && baixarRelatorio(dados.linhas, semana.inicio, semana.fim)}><Download className="h-3.5 w-3.5" aria-hidden="true" />Baixar planilha</Button>
       </div>
     </Panel>
@@ -60,10 +63,11 @@ export default function Relatorios() {
       <Panel>
         <PanelHeader titulo="Produção por advogado" descricao="Ordenado pelo total entregue na semana." />
         {dados?.totalEntregue === 0 ? <EmptyState titulo="Nenhuma produção registrada nesta semana." descricao="Nenhum prazo nem inicial foi protocolado no período." /> : <TableWrap><Table><TableHead><TableRow><TableHeaderCell>Advogado</TableHeaderCell><TableHeaderCell>Protocolados na semana</TableHeaderCell><TableHeaderCell>Iniciais na semana</TableHeaderCell><TableHeaderCell>Total</TableHeaderCell><TableHeaderCell>Em aberto</TableHeaderCell><TableHeaderCell>Iniciais em aberto</TableHeaderCell><TableHeaderCell>Semana anterior</TableHeaderCell><TableHeaderCell>Variação</TableHeaderCell></TableRow></TableHead><TableBody>{dados?.linhas.map((linha) => <TableRow key={linha.advogado_id} data-testid={`relatorio-linha-${linha.advogado_id}`}>
-          <TableCell className="font-medium"><Link to="/esteira" onClick={() => setFiltroEsteira({ responsavelId: linha.advogado_id, urgencia: "todos" })} className="text-info hover:underline">{linha.nome_completo}</Link></TableCell>
+          <TableCell className="font-medium"><div className="flex items-center gap-1"><Link to="/esteira" onClick={() => setFiltroEsteira({ responsavelId: linha.advogado_id, urgencia: "todos" })} className="text-info hover:underline">{linha.nome_completo}</Link><Button variant="ghost" size="sm" aria-label={`Abrir resumo de ${linha.nome_completo}`} title={`Abrir resumo de ${linha.nome_completo}`} onClick={() => setResumo({ advogadoId: linha.advogado_id })}><Copy className="h-3.5 w-3.5" aria-hidden="true" /></Button></div></TableCell>
           <TableCell>{linha.protocolados}</TableCell><TableCell>{linha.iniciais}</TableCell><TableCell>{linha.protocolados + linha.iniciais}</TableCell><TableCell>{linha.abertos}</TableCell><TableCell>{linha.iniciais_abertas}</TableCell><TableCell>{linha.anterior}</TableCell><TableCell className={linha.variacao > 0 ? "font-semibold text-success" : linha.variacao < 0 ? "font-semibold text-danger" : "text-muted-foreground"}>{variacaoTexto(linha.variacao)}</TableCell>
         </TableRow>)}</TableBody></Table></TableWrap>}
       </Panel>
     </>}
+    <ResumoProducaoModal open={Boolean(resumo)} onClose={() => setResumo(null)} periodo={rotuloSemana(semana)} linhas={dados?.linhas ?? []} advogadoId={resumo?.advogadoId ?? null} />
   </div>;
 }

@@ -3,6 +3,7 @@ import { Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AnaliseBadge, Badge, Button, IconButton, Skeleton, SlidePanel } from "@/components/kit";
 import { useIntimacaoDjenRaw } from "@/hooks";
+import { copiarTexto } from "@/lib/areaTransferencia";
 import { formatarData, formatarDataHora, formatarNumeroProcesso, truncar } from "@/lib/format";
 
 export interface PayloadPanelProps {
@@ -48,13 +49,12 @@ export function PayloadPanel({ payloadId, onClose }: PayloadPanelProps) {
   const hashCertidao = typeof json?.hash === "string" && json.hash.trim() ? json.hash : "";
 
   async function copiarJson() {
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error("Clipboard indisponível");
-      await navigator.clipboard.writeText(jsonBruto);
+    const copiado = await copiarTexto(jsonBruto);
+    if (copiado) {
       toast.success("JSON bruto copiado.");
-    } catch {
-      toast.error("Não foi possível copiar.");
+      return;
     }
+    toast.error("Não foi possível copiar.");
   }
 
   return (

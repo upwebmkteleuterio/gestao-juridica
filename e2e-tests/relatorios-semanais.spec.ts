@@ -68,6 +68,22 @@ test("gestor consulta a produção semanal e baixa a planilha", async ({ page })
   expect(csv).toContain("Protocolados na semana");
   expect(csv).toContain("Iniciais na semana");
   expect(csv).toContain("Gestor Relatorio");
+
+  // O resumo da semana abre em modal e pode ser copiado para enviar a alguém.
+  await page.getByRole("button", { name: "Copiar resumo da equipe" }).click();
+  const resumoEquipe = page.getByRole("dialog");
+  await expect(resumoEquipe.getByTestId("resumo-producao-texto")).toContainText("Gestor Relatorio");
+  // A confirmação só aparece quando a área de transferência aceita o texto.
+  await resumoEquipe.getByRole("button", { name: "Copiar" }).click();
+  await expect(page.getByText("Resumo copiado. Cole onde precisar.")).toBeVisible();
+  await resumoEquipe.getByRole("button", { name: "Fechar" }).click();
+  await expect(resumoEquipe).toBeHidden();
+
+  // E o resumo individual, a partir da linha do advogado.
+  await linha.getByRole("button", { name: "Abrir resumo de Gestor Relatorio" }).click();
+  const resumoIndividual = page.getByRole("dialog");
+  await expect(resumoIndividual.getByTestId("resumo-producao-texto")).toContainText("Prazos protocolados: 1");
+  await expect(resumoIndividual.getByTestId("resumo-producao-texto")).toContainText("Total entregue: 2");
 });
 
 test("advogado não vê relatórios e é redirecionado ao painel", async ({ page }) => {

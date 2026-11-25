@@ -1,6 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { copiarTexto } from "@/lib/areaTransferencia";
 import { IconButton } from "./Button";
 
 export interface CopiarButtonProps {
@@ -19,15 +20,15 @@ export function CopiarButton({ valor, rotulo = "Copiar", mensagem = "Copiado.", 
   }, []);
 
   async function copiar() {
-    try {
-      await navigator.clipboard.writeText(valor);
-      setCopiado(true);
-      toast.success(mensagem);
-      if (timeout.current !== null) window.clearTimeout(timeout.current);
-      timeout.current = window.setTimeout(() => setCopiado(false), 2000);
-    } catch {
+    const copiado = await copiarTexto(valor);
+    if (!copiado) {
       toast.error("Não foi possível copiar.");
+      return;
     }
+    setCopiado(true);
+    toast.success(mensagem);
+    if (timeout.current !== null) window.clearTimeout(timeout.current);
+    timeout.current = window.setTimeout(() => setCopiado(false), 2000);
   }
 
   return (
