@@ -1,0 +1,1 @@
+alter table public.iniciais enable row level security

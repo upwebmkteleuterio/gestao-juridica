@@ -1,0 +1,1 @@
+create policy iniciais_select_autenticado on public.iniciais for select to authenticated using (true)

@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  FileSignature,
   Kanban,
   LayoutDashboard,
   Radar,
@@ -43,6 +44,12 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
         contagem: "tarefas",
       },
       {
+        para: "/iniciais",
+        rotulo: "Iniciais",
+        icone: FileSignature,
+        perfis: ["admin", "advogado"],
+      },
+      {
         para: "/djen",
         rotulo: "Consulta & captura DJEN",
         icone: Radar,
@@ -75,6 +82,7 @@ export const DESCRICAO_MODULOS: Record<string, string> = {
     "Indicadores, caixa de entrada centralizada e organização da pauta.",
   "/esteira":
     "Kanban da produção por responsável, da fila ao protocolo.",
+  "/iniciais": "Cadastro e acompanhamento de petições iniciais, defesas e recursos.",
   "/djen":
     "Monitoramento das capturas oficiais, OABs e auditoria dos payloads.",
   "/equipe":

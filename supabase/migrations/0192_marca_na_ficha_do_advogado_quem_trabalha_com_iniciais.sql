@@ -1,0 +1,1 @@
+alter table public.advogados add column if not exists faz_iniciais boolean not null default false

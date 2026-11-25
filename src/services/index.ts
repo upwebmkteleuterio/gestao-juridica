@@ -5,6 +5,7 @@ export * from "./advogadosService";
 export * from "./equipeService";
 export * from "./intimacoesDjenRawService";
 export * from "./intimacoesService";
+export * from "./iniciaisService";
 export * from "./tarefasPrazosService";
 export * from "./configuracoesService";
 export * from "./eventosAuditoriaService";

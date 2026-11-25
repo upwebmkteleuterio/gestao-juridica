@@ -15,12 +15,12 @@ function tamanho(bytes: number | null): string {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function ListaAnexos({ vinculo, rotulo = "Anexos" }: { vinculo: AnexoVinculo; rotulo?: string }) {
+export function ListaAnexos({ vinculo, rotulo = "Anexos", categoria, podeRemover = true }: { vinculo: AnexoVinculo; rotulo?: string; categoria?: "peticao" | "protocolo"; podeRemover?: boolean }) {
   const arquivoInput = useRef<HTMLInputElement>(null);
   const usuario = useUsuarioAtual();
-  const anexos = useAnexos(vinculo);
-  const criar = useCriarAnexo(vinculo);
-  const remover = useRemoverAnexo(vinculo);
+  const anexos = useAnexos(vinculo, categoria);
+  const criar = useCriarAnexo(vinculo, categoria);
+  const remover = useRemoverAnexo(vinculo, categoria);
   const url = useUrlAnexo();
 
   async function selecionarArquivos(arquivos: File[]) {
@@ -95,7 +95,7 @@ export function ListaAnexos({ vinculo, rotulo = "Anexos" }: { vinculo: AnexoVinc
             </div>
             <div className="flex items-center gap-1">
               <Button type="button" variant="ghost" size="sm" onClick={() => void abrir(anexo.caminho)}><ExternalLink className="h-3 w-3" aria-hidden="true" />Abrir</Button>
-              <Button type="button" variant="ghost" size="sm" aria-label={`Remover ${anexo.nome_arquivo}`} disabled={remover.isPending} onClick={() => void excluir(anexo.id)}><Trash2 className="h-3 w-3" aria-hidden="true" />Remover</Button>
+              {podeRemover ? <Button type="button" variant="ghost" size="sm" aria-label={`Remover ${anexo.nome_arquivo}`} disabled={remover.isPending} onClick={() => void excluir(anexo.id)}><Trash2 className="h-3 w-3" aria-hidden="true" />Remover</Button> : null}
             </div>
           </li>
         ))}

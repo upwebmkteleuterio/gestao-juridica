@@ -1,0 +1,1 @@
+create index if not exists iniciais_protocolado_em_idx on public.iniciais (protocolado_em desc)

@@ -1,0 +1,1 @@
+alter table public.anexos add constraint anexos_destino_unico check (((tarefa_id is not null)::int + (intimacao_id is not null)::int + (inicial_id is not null)::int) = 1)

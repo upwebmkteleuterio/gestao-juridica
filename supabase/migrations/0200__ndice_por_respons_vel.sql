@@ -1,0 +1,1 @@
+create index if not exists iniciais_responsavel_idx on public.iniciais (responsavel_id)

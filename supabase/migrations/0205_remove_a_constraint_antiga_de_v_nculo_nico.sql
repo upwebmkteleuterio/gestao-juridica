@@ -1,0 +1,1 @@
+alter table public.anexos drop constraint if exists anexos_destino_unico

@@ -139,6 +139,34 @@ export async function criarMembroTeste(
   return { id, email, senha, nome };
 }
 
+/** Insere uma inicial de apoio e devolve o id. */
+export async function criarInicialTeste(input: { cliente: string; responsavelId: string; tipo?: "inicial" | "defesa" | "recurso" | "outro"; numeroProcesso?: string }): Promise<string> {
+  const supabase = clienteAdmin();
+  const { data, error } = await comTimeout(supabase.from("iniciais").insert({ cliente: input.cliente, responsavel_id: input.responsavelId, tipo: input.tipo ?? "inicial", numero_processo: input.numeroProcesso ?? null, status: "pendente" }).select("id").single(), "insert iniciais (dados de teste)");
+  if (error || !data) throw new Error(`Falha ao criar inicial de teste: ${error?.message ?? "sem id"}`);
+  return data.id;
+}
+
+/** Cria uma inicial protocolada, anexando primeiro o registro de protocolo exigido pelo trigger. */
+export async function criarInicialProtocoladaTeste(input: { cliente: string; responsavelId: string; tipo?: "inicial" | "defesa" | "recurso" | "outro"; numeroProcesso?: string }): Promise<string> {
+  const supabase = clienteAdmin();
+  const inicialId = await criarInicialTeste(input);
+  const caminho = `iniciais/${inicialId}/teste-protocolo.pdf`;
+  const { error: erroAnexo } = await comTimeout(supabase.from("anexos").insert({ inicial_id: inicialId, categoria: "protocolo", caminho, nome_arquivo: "teste-protocolo.pdf", tipo_arquivo: "application/pdf", tamanho_bytes: 128 }), "insert anexos (protocolo inicial de teste)");
+  if (erroAnexo) throw new Error(`Falha ao anexar protocolo da inicial de teste: ${erroAnexo.message}`);
+  const { error } = await comTimeout(supabase.from("iniciais").update({ status: "protocolada" }).eq("id", inicialId), "update iniciais (protocolar dado de teste)");
+  if (error) throw new Error(`Falha ao protocolar inicial de teste: ${error.message}`);
+  return inicialId;
+}
+
+/** Remove iniciais de teste; os anexos vinculados são removidos em cascata. */
+export async function removerIniciaisTeste(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const supabase = clienteAdmin();
+  const { error } = await comTimeout(supabase.from("iniciais").delete().in("id", ids), "delete iniciais (limpeza de teste)");
+  if (error) throw new Error(`Falha ao remover iniciais de teste: ${error.message}`);
+}
+
 /** Insere uma intimação de apoio (pré-requisito) e devolve o id. */
 export async function criarIntimacaoTeste(input: {
   numero: string;

@@ -2,12 +2,14 @@ import { expect, test } from "@playwright/test";
 import {
   concluirTarefaTeste,
   criarAdminTeste,
+  criarInicialProtocoladaTeste,
   criarMembroTeste,
   criarTarefaTeste,
   entrar,
   gerarNumeroCnj,
   limparProcessoPorNumero,
   removerContaTeste,
+  removerIniciaisTeste,
   type ContaTeste,
   type MembroTeste,
 } from "./fixtures/conta-teste";
@@ -18,9 +20,12 @@ test.describe.configure({ timeout: 300_000 });
 let admin: ContaTeste | null = null;
 let membro: MembroTeste | null = null;
 let numero: string | null = null;
+let iniciaisIds: string[] = [];
 
 test.afterEach(async () => {
   if (numero) await limparProcessoPorNumero(numero);
+  await removerIniciaisTeste(iniciaisIds);
+  iniciaisIds = [];
   await removerContaTeste(admin);
   await removerContaTeste(membro);
   admin = null;
@@ -43,6 +48,7 @@ test("gestor consulta a produção semanal e baixa a planilha", async ({ page })
   numero = gerarNumeroCnj();
   const tarefaId = await criarTarefaTeste({ numero, advogadoId: admin.id });
   await concluirTarefaTeste(tarefaId);
+  iniciaisIds.push(await criarInicialProtocoladaTeste({ cliente: "Cliente Relatorio Inicial", responsavelId: admin.id }));
   await entrar(page, admin);
   await page.goto("/relatorios");
 
@@ -51,6 +57,8 @@ test("gestor consulta a produção semanal e baixa a planilha", async ({ page })
   const linha = page.getByTestId(`relatorio-linha-${admin.id}`);
   await expect(linha).toBeVisible();
   await expect(linha.getByRole("cell").nth(1)).toHaveText("1");
+  await expect(linha.getByRole("cell").nth(2)).toHaveText("1");
+  await expect(linha.getByRole("cell").nth(3)).toHaveText("2");
 
   // A planilha sai no mesmo recorte da tela, com as colunas do relatório.
   await page.getByRole("button", { name: "Baixar planilha" }).click();
@@ -58,6 +66,7 @@ test("gestor consulta a produção semanal e baixa a planilha", async ({ page })
     () => (window as unknown as { __csvCapturado?: Promise<string> }).__csvCapturado,
   )) ?? "";
   expect(csv).toContain("Protocolados na semana");
+  expect(csv).toContain("Iniciais na semana");
   expect(csv).toContain("Gestor Relatorio");
 });
 

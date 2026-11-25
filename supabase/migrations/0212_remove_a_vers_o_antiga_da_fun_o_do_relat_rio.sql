@@ -1,0 +1,1 @@
+drop function if exists public.relatorio_producao_semanal(timestamp with time zone, timestamp with time zone)

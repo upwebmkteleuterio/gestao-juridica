@@ -12,6 +12,7 @@ export interface Advogado {
   oab_uf: string;
   perfil: PerfilUsuario;
   ativo_distribuicao: boolean;
+  faz_iniciais: boolean;
   created_at: ISODate;
   /** Campos persistidos na tabela de advogados. */
   cargo?: string;
@@ -27,6 +28,7 @@ export interface MembroEquipeInput {
   oab_uf: string;
   perfil: PerfilUsuario;
   ativo_distribuicao: boolean;
+  faz_iniciais: boolean;
   cargo?: string;
   data_ingresso?: DateOnly;
 }

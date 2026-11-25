@@ -1,0 +1,1 @@
+create index if not exists iniciais_status_idx on public.iniciais (status)

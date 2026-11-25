@@ -10,21 +10,24 @@ function slugArquivo(nome: string): string {
 }
 
 export const anexosService = {
-  async listar(vinculo: AnexoVinculo): Promise<Anexo[]> {
-    const coluna = "tarefa_id" in vinculo ? "tarefa_id" : "intimacao_id";
-    const { data, error } = await supabase.from("anexos").select("*").eq(coluna, vinculo[coluna]).order("criado_em", { ascending: false });
+  async listar(vinculo: AnexoVinculo, categoria?: "peticao" | "protocolo"): Promise<Anexo[]> {
+    const coluna = "tarefa_id" in vinculo ? "tarefa_id" : "intimacao_id" in vinculo ? "intimacao_id" : "inicial_id";
+    let query = supabase.from("anexos").select("*").eq(coluna, vinculo[coluna]).order("criado_em", { ascending: false });
+    if (categoria) query = query.eq("categoria", categoria);
+    const { data, error } = await query;
     if (error) throw new Error(mensagemDeErro(error));
     return (data ?? []) as Anexo[];
   },
 
-  async criar(vinculo: AnexoVinculo, arquivo: File, enviadoPor: string | null): Promise<Anexo> {
-    const prefixo = "tarefa_id" in vinculo ? `tarefas/${vinculo.tarefa_id}` : `publicacoes/${vinculo.intimacao_id}`;
+  async criar(vinculo: AnexoVinculo, arquivo: File, enviadoPor: string | null, categoria?: "peticao" | "protocolo"): Promise<Anexo> {
+    const prefixo = "tarefa_id" in vinculo ? `tarefas/${vinculo.tarefa_id}` : "intimacao_id" in vinculo ? `publicacoes/${vinculo.intimacao_id}` : `iniciais/${vinculo.inicial_id}`;
     const caminho = `${prefixo}/${Date.now()}-${crypto.randomUUID()}-${slugArquivo(arquivo.name)}`;
     const storage = supabase.storage.from("recibos-protocolo");
     const upload = await storage.upload(caminho, arquivo, { contentType: arquivo.type || "application/octet-stream" });
     if (upload.error) throw new Error(mensagemDeErro(upload.error));
     const { data, error } = await supabase.from("anexos").insert({
       ...vinculo,
+      ...(categoria ? { categoria } : {}),
       caminho,
       nome_arquivo: arquivo.name,
       tipo_arquivo: arquivo.type || null,

@@ -5,6 +5,8 @@ export interface ProducaoSemanalAdvogado {
   abertos: number;
   protocolados: number;
   com_comprovante: number;
+  iniciais_abertas: number;
+  iniciais: number;
 }
 
 export interface LinhaProducaoSemanal extends ProducaoSemanalAdvogado {

@@ -43,6 +43,7 @@ const FORMULARIO_INICIAL: AdvogadoInput = {
   oab_uf: "",
   perfil: "advogado",
   ativo_distribuicao: true,
+  faz_iniciais: false,
 };
 
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -81,6 +82,7 @@ export function AdvogadoModal({ open, advogadoId, onClose }: AdvogadoModalProps)
       oab_uf: advogado.oab_uf,
       perfil: advogado.perfil,
       ativo_distribuicao: advogado.ativo_distribuicao,
+      faz_iniciais: advogado.faz_iniciais,
       ...(advogado.cargo ? { cargo: advogado.cargo } : {}),
       ...(advogado.data_ingresso ? { data_ingresso: advogado.data_ingresso } : {}),
     });
@@ -133,6 +135,7 @@ export function AdvogadoModal({ open, advogadoId, onClose }: AdvogadoModalProps)
       oab_uf: formulario.oab_uf,
       perfil: formulario.perfil,
       ativo_distribuicao: formulario.ativo_distribuicao,
+      faz_iniciais: formulario.faz_iniciais,
       cargo: formulario.cargo?.trim() || undefined,
       data_ingresso: formulario.data_ingresso || undefined,
     };
@@ -264,6 +267,14 @@ export function AdvogadoModal({ open, advogadoId, onClose }: AdvogadoModalProps)
               <span className="mt-0.5 block text-[10px] text-muted-foreground">Advogados pausados não entram no round-robin da distribuição em lote.</span>
             </span>
             <Switch id="advogado-disponivel" checked={formulario.ativo_distribuicao} onChange={(evento) => atualizarCampo("ativo_distribuicao", evento.target.checked)} />
+          </label>
+
+          <label htmlFor="advogado-faz-iniciais" className="flex cursor-pointer items-center justify-between gap-4 rounded-sm border border-border px-3 py-3">
+            <span>
+              <strong className="block text-[11px] font-semibold">Atua com iniciais e defesas</strong>
+              <span className="mt-0.5 block text-[10px] text-muted-foreground">Profissional elegível para receber iniciais diretamente.</span>
+            </span>
+            <Switch id="advogado-faz-iniciais" checked={formulario.faz_iniciais} onChange={(evento) => atualizarCampo("faz_iniciais", evento.target.checked)} />
           </label>
 
           <label htmlFor="advogado-acesso" className="flex cursor-pointer items-center justify-between gap-4 rounded-sm border border-border px-3 py-3">

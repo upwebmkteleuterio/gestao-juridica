@@ -5,6 +5,7 @@ export * from "./advogado";
 export * from "./intimacaoDjenRaw";
 export * from "./auditoriaDjen";
 export * from "./intimacao";
+export * from "./inicial";
 export * from "./tarefaPrazo";
 export * from "./configuracaoSistema";
 export * from "./eventoAuditoria";

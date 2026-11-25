@@ -4,6 +4,7 @@ import type {
   CriterioDistribuicao,
   FiltroIntimacoes,
   ID,
+  StatusInicial,
   UrgenciaEsteira,
 } from "@/types";
 
@@ -16,6 +17,14 @@ export interface FiltroEsteira {
 
 export type AbaEsteira = "pipeline" | "arquivados";
 
+export interface FiltroIniciais {
+  responsavelId: ID | null;
+  status: StatusInicial | "todas";
+  busca: string;
+}
+
+export type AbaIniciais = "iniciais" | "tudo";
+
 interface UiState {
   /* Preferências persistidas */
   tema: Tema;
@@ -23,6 +32,8 @@ interface UiState {
   filtrosPainel: FiltroIntimacoes;
   filtroEsteira: FiltroEsteira;
   abaEsteira: AbaEsteira;
+  filtroIniciais: FiltroIniciais;
+  abaIniciais: AbaIniciais;
   criterioDistribuicao: CriterioDistribuicao;
   scrollPorRota: Record<string, number>;
   rascunhoPrazoManual: Record<string, unknown>;
@@ -30,6 +41,7 @@ interface UiState {
   preferenciasIniciadas: boolean;
   /** Evita reaplicar o escopo padrão da Esteira a cada abertura. */
   esteiraIniciada: boolean;
+  iniciaisIniciada: boolean;
   /** Modais/ painéis usados como rotas (controle auxiliar). */
   modalAberto: string | null;
   painelLateral: { tipo: string | null; id: ID | null };
@@ -43,12 +55,15 @@ interface UiState {
   limparFiltrosPainel: () => void;
   setFiltroEsteira: (filtro: Partial<FiltroEsteira>) => void;
   setAbaEsteira: (aba: AbaEsteira) => void;
+  setFiltroIniciais: (filtro: Partial<FiltroIniciais>) => void;
+  setAbaIniciais: (abaIniciais: AbaIniciais) => void;
   setCriterioDistribuicao: (criterio: CriterioDistribuicao) => void;
   registrarScroll: (rota: string, posicao: number) => void;
   setRascunhoPrazoManual: (rascunho: Record<string, unknown>) => void;
   limparRascunhoPrazoManual: () => void;
   marcarPreferenciasIniciadas: () => void;
   marcarEsteiraIniciada: () => void;
+  marcarIniciaisIniciada: () => void;
   abrirModal: (nome: string | null) => void;
   abrirPainelLateral: (tipo: string | null, id?: ID | null) => void;
 }
@@ -65,6 +80,7 @@ const FILTROS_INICIAIS: FiltroIntimacoes = {
   advogadoId: null,
 };
 
+const FILTRO_INICIAIS: FiltroIniciais = { responsavelId: null, status: "todas", busca: "" };
 const URGENCIAS_ESTEIRA: UrgenciaEsteira[] = ["todos", "criticos", "hoje", "semana", "em_dia"];
 
 function normalizarFiltroEsteira(valor: unknown): FiltroEsteira {
@@ -75,6 +91,14 @@ function normalizarFiltroEsteira(valor: unknown): FiltroEsteira {
     responsavelId: idValido ? responsavelId : null,
     urgencia: URGENCIAS_ESTEIRA.includes(salvo.urgencia as UrgenciaEsteira) ? salvo.urgencia as UrgenciaEsteira : "todos",
   };
+}
+
+function normalizarFiltroIniciais(valor: unknown): FiltroIniciais {
+  const salvo = valor && typeof valor === "object" ? valor as Partial<FiltroIniciais> : {};
+  const responsavelId = salvo.responsavelId;
+  const idValido = typeof responsavelId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(responsavelId);
+  const status = salvo.status === "pendente" || salvo.status === "protocolada" || salvo.status === "todas" ? salvo.status : "todas";
+  return { responsavelId: idValido ? responsavelId : null, status, busca: typeof salvo.busca === "string" ? salvo.busca : "" };
 }
 
 /**
@@ -89,11 +113,14 @@ export const useUiStore = create<UiState>()(
       filtrosPainel: FILTROS_INICIAIS,
       filtroEsteira: { responsavelId: null, urgencia: "todos" },
       abaEsteira: "pipeline",
+      filtroIniciais: FILTRO_INICIAIS,
+      abaIniciais: "iniciais",
       criterioDistribuicao: "igualitario",
       scrollPorRota: {},
       rascunhoPrazoManual: {},
       preferenciasIniciadas: false,
       esteiraIniciada: false,
+      iniciaisIniciada: false,
       modalAberto: null,
       painelLateral: { tipo: null, id: null },
 
@@ -107,6 +134,9 @@ export const useUiStore = create<UiState>()(
       setFiltroEsteira: (filtro) =>
         set({ filtroEsteira: { ...get().filtroEsteira, ...filtro } }),
       setAbaEsteira: (abaEsteira) => set({ abaEsteira }),
+      setFiltroIniciais: (filtro) =>
+        set({ filtroIniciais: { ...get().filtroIniciais, ...filtro } }),
+      setAbaIniciais: (abaIniciais) => set({ abaIniciais }),
       setCriterioDistribuicao: (criterioDistribuicao) =>
         set({ criterioDistribuicao }),
       registrarScroll: (rota, posicao) =>
@@ -115,6 +145,7 @@ export const useUiStore = create<UiState>()(
       limparRascunhoPrazoManual: () => set({ rascunhoPrazoManual: {} }),
       marcarPreferenciasIniciadas: () => set({ preferenciasIniciadas: true }),
       marcarEsteiraIniciada: () => set({ esteiraIniciada: true }),
+      marcarIniciaisIniciada: () => set({ iniciaisIniciada: true }),
       abrirModal: (modalAberto) => set({ modalAberto }),
       abrirPainelLateral: (tipo, id = null) =>
         set({ painelLateral: { tipo, id } }),
@@ -127,11 +158,14 @@ export const useUiStore = create<UiState>()(
         filtrosPainel: estado.filtrosPainel,
         filtroEsteira: estado.filtroEsteira,
         abaEsteira: estado.abaEsteira,
+        filtroIniciais: estado.filtroIniciais,
+        abaIniciais: estado.abaIniciais,
         criterioDistribuicao: estado.criterioDistribuicao,
         scrollPorRota: estado.scrollPorRota,
         rascunhoPrazoManual: estado.rascunhoPrazoManual,
         preferenciasIniciadas: estado.preferenciasIniciadas,
         esteiraIniciada: estado.esteiraIniciada,
+        iniciaisIniciada: estado.iniciaisIniciada,
       }),
       merge: (persistido, estadoAtual) => {
         const salvo = persistido as Partial<UiState> | undefined;
@@ -144,6 +178,9 @@ export const useUiStore = create<UiState>()(
           filtrosPainel: { ...FILTROS_INICIAIS, ...(salvo?.filtrosPainel ?? {}) },
           filtroEsteira: normalizarFiltroEsteira(filtroSalvo),
           abaEsteira: salvo?.abaEsteira === "arquivados" ? "arquivados" : "pipeline",
+          filtroIniciais: normalizarFiltroIniciais(salvo?.filtroIniciais),
+          abaIniciais: salvo?.abaIniciais === "tudo" ? "tudo" : "iniciais",
+          iniciaisIniciada: salvo?.iniciaisIniciada ?? estadoAtual.iniciaisIniciada,
           esteiraIniciada: formatoAntigo ? false : salvo?.esteiraIniciada ?? estadoAtual.esteiraIniciada,
         };
       },

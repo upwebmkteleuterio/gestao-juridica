@@ -1,0 +1,1 @@
+alter table public.anexos add constraint anexos_categoria_check check (categoria is null or categoria in ('peticao','protocolo'))

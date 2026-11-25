@@ -1,0 +1,1 @@
+create index if not exists anexos_inicial_idx on public.anexos (inicial_id)

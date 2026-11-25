@@ -1,0 +1,1 @@
+create trigger iniciais_before_insert before insert on public.iniciais for each row execute function public.atualizar_inicial()

@@ -5,6 +5,7 @@ export * from "./useDebounce";
 export * from "./useAdvogados";
 export * from "./useEquipe";
 export * from "./useIntimacoes";
+export * from "./useIniciais";
 export * from "./useIntimacoesDjenRaw";
 export * from "./useTarefasPrazos";
 export * from "./useConfiguracoes";

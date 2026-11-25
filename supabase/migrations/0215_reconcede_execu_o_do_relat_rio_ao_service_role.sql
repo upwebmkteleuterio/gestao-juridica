@@ -1,0 +1,1 @@
+grant execute on function public.relatorio_producao_semanal(timestamp with time zone, timestamp with time zone) to service_role

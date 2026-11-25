@@ -16,6 +16,8 @@ export const relatoriosService = {
       abertos: Number(linha.abertos),
       protocolados: Number(linha.protocolados),
       com_comprovante: Number(linha.com_comprovante),
+      iniciais_abertas: Number(linha.iniciais_abertas),
+      iniciais: Number(linha.iniciais),
     }));
   },
 };

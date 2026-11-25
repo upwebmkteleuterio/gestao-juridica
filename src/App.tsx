@@ -15,6 +15,7 @@ import EsteiraPrazos from "./pages/EsteiraPrazos";
 import DjenMonitor from "./pages/DjenMonitor";
 import Equipe from "./pages/Equipe";
 import Relatorios from "./pages/Relatorios";
+import Iniciais from "./pages/Iniciais";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -53,6 +54,9 @@ const App = () => (
             <Route path="/esteira" element={<EsteiraPrazos />} />
             <Route path="/esteira/tarefa/:id" element={<EsteiraPrazos />} />
             <Route path="/esteira/novo-prazo" element={<EsteiraPrazos />} />
+            <Route path="/iniciais" element={<Iniciais />} />
+            <Route path="/iniciais/nova" element={<Iniciais />} />
+            <Route path="/iniciais/:id" element={<Iniciais />} />
             <Route element={<ProtectedRoute somenteAdmin />}>
               <Route path="/djen" element={<DjenMonitor />} />
               <Route path="/djen/nova-consulta" element={<DjenMonitor />} />

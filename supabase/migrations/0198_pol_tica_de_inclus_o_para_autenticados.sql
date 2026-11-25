@@ -1,0 +1,1 @@
+create policy iniciais_insert_autenticado on public.iniciais for insert to authenticated with check (true)

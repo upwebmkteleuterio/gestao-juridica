@@ -1,0 +1,1 @@
+alter table public.anexos add column if not exists inicial_id uuid references public.iniciais(id) on delete cascade

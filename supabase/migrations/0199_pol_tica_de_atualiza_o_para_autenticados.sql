@@ -1,0 +1,1 @@
+create policy iniciais_update_autenticado on public.iniciais for update to authenticated using (true) with check (true)

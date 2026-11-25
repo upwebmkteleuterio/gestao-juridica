@@ -34,9 +34,9 @@
 # Rotas
 
 - Públicas: `/login`, `/auth/callback` e `/redefinir-senha`.
-- Protegidas por `ProtectedRoute` + `AppShell` (`<Outlet />`): `/painel`, `/painel/distribuicao`, `/painel/publicacao/:id`, `/painel/novo-processo`, `/painel/marco-zero`, `/painel/encerrar-pendencias`, `/painel/arquivar`, `/painel/excluir`, `/esteira`, `/esteira/tarefa/:id`, `/esteira/novo-prazo`, `/djen`, `/djen/nova-consulta`, `/djen/payload/:id`, `/equipe`, `/equipe/novo`, `/equipe/advogado/:id`.
+- Protegidas por `ProtectedRoute` + `AppShell` (`<Outlet />`): `/painel`, `/painel/distribuicao`, `/painel/publicacao/:id`, `/painel/novo-processo`, `/painel/marco-zero`, `/painel/encerrar-pendencias`, `/painel/arquivar`, `/painel/excluir`, `/esteira`, `/esteira/tarefa/:id`, `/esteira/novo-prazo`, `/iniciais`, `/iniciais/nova`, `/iniciais/:id`, `/djen`, `/djen/nova-consulta`, `/djen/payload/:id`, `/equipe`, `/equipe/novo`, `/equipe/advogado/:id`, `/relatorios`.
 - Telas de modal/painel (1.1, 1.2, 2.1, 2.2, 3.1, 3.2, 4.1) são **sobreposições route-driven**: a rota base renderiza a tela de listagem e a rota da sobreposição renderiza a mesma tela com o modal/painel aberto, preservando o contexto. Fechar sempre volta para a rota base.
-- Perfis de acesso: `admin` (sócio/gestor) e `advogado`. Consulta DJEN e Equipe são exclusivas do admin.
+- Perfis de acesso: `admin` (sócio/gestor) e `advogado`. Consulta DJEN e Relatórios são exclusivas do admin; a Equipe é do admin, com a lista em modo somente leitura para o advogado; Painel, Esteira e Iniciais são dos dois perfis.
 
 ## Perfil do Sistema e regras de acesso
 
@@ -45,6 +45,7 @@
 - A sessão do Supabase é a fonte de verdade do usuário logado. A role da interface é lida exclusivamente de `session.user.app_metadata.perfil`, nunca de `user_metadata`.
 - Nenhum dado de exemplo vai para o banco.
 - Comprovantes de protocolo são enviados ao bucket privado `recibos-protocolo`.
+- As **iniciais** (petições iniciais, defesas e recursos) ficam na tabela `iniciais` e podem ser lançadas por qualquer perfil, com atribuição direta ao responsável (sem triagem do DJEN). A peça nasce `pendente` e só vira `protocolada` quando existe anexo em `anexos` com `inicial_id` e `categoria = 'protocolo'` — regra garantida por trigger no banco. Advogados marcados com `advogados.faz_iniciais` formam o grupo elegível para receber iniciais; a lista abre filtrada pelo advogado logado, com opção de ver todos. O relatório semanal conta prazos e iniciais separados e somados.
 - O **marco zero** do painel (a partir de quando o escritório contabiliza as publicações) é uma configuração única em `configuracoes_sistema`, com escopo escolhido pelo admin (indicadores / lista / exportação) e aplicada sempre no banco.
 - As ações em lote do painel — encerrar pendências, arquivar e excluir — são exclusivas do admin, agem por período e são executadas por RPC (`encerrar_pendencias_periodo`, `arquivar_intimacoes_periodo`, `excluir_intimacoes_periodo`). A data usada no período é `intimacoes.data_referencia` (disponibilização do DJEN ou data de criação), mantida por trigger.
 - O Painel lista **um item por processo**, não por publicação: a leitura vem da visão `intimacoes_agrupadas` (que traz `publicacoes` e `repetidas`), e a tabela `intimacoes` só é consultada quando o filtro "Mostrar todas as publicações" está ligado. Publicações idênticas do mesmo processo, dia e tipo de documento são marcadas como `repetida` por gatilho no banco; publicação de um processo que já tinha registro em data anterior é marcada como `duplicado` ("Já existia"), também por gatilho. Distribuir ou enviar para a esteira move o processo inteiro e gera **uma tarefa por processo**.
