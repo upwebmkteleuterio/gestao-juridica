@@ -119,25 +119,32 @@ export default function Equipe() {
       } catch {
         toast.warning("Devolução concluída, mas não foi possível registrar o histórico.");
       }
-      const publicacoesMantidas = resultado.mantidas === 1
-        ? "1 publicação permanece com o advogado por já estar protocolada."
+      const pecasMantidas = resultado.mantidas === 1
+        ? "1 peça já protocolada permanece com o advogado."
         : resultado.mantidas > 1
-          ? `${resultado.mantidas} publicações permanecem com o advogado por já estarem protocoladas.`
+          ? `${resultado.mantidas} peças já protocoladas permanecem com o advogado.`
           : "";
       const tarefasArquivadas = resultado.tarefas_arquivadas === 1
         ? "1 tarefa em andamento foi arquivada e pode ser restaurada em Arquivados."
         : resultado.tarefas_arquivadas > 1
           ? `${resultado.tarefas_arquivadas} tarefas em andamento foram arquivadas e podem ser restauradas em Arquivados.`
           : "";
+      const notaProtocoladas = pecasMantidas ? ` ${pecasMantidas}` : "";
       if (resultado.devolvidas > 0) {
         const publicacoesDevolvidas = resultado.devolvidas === 1
           ? "1 publicação devolvida à triagem."
           : `${resultado.devolvidas} publicações devolvidas à triagem.`;
-        toast.success(`${publicacoesDevolvidas}${tarefasArquivadas ? ` ${tarefasArquivadas}` : ""}${publicacoesMantidas ? ` ${publicacoesMantidas}` : ""}`);
+        toast.success(`${publicacoesDevolvidas}${tarefasArquivadas ? ` ${tarefasArquivadas}` : ""}${notaProtocoladas}`);
+      } else if (resultado.tarefas_arquivadas + resultado.tarefas_removidas > 0) {
+        const tarefasSaidas = resultado.tarefas_arquivadas + resultado.tarefas_removidas;
+        const avisoCarga = tarefasSaidas === 1
+          ? "1 tarefa saiu do quadro e está guardada em Arquivados."
+          : `${tarefasSaidas} tarefas saíram do quadro e estão guardadas em Arquivados.`;
+        toast.success(`Carga devolvida: nenhuma publicação voltou à triagem, mas ${avisoCarga}${notaProtocoladas}`);
       } else if (resultado.mantidas > 0) {
-        toast.warning(`Nada pôde voltar à triagem: ${publicacoesMantidas}${tarefasArquivadas ? ` ${tarefasArquivadas}` : ""}`);
+        toast.warning(`Nada a devolver: ${pecasMantidas}`);
       } else {
-        toast.info(`Este profissional não tem publicações distribuídas em fila.${tarefasArquivadas ? ` ${tarefasArquivadas}` : ""}`);
+        toast.info("Este profissional não tem publicações nem tarefas em aberto.");
       }
       setDevolverSelecionado(null);
     } catch (erro) {
@@ -222,7 +229,7 @@ export default function Equipe() {
         onClose={() => setDevolverSelecionado(null)}
         onConfirm={() => void confirmarDevolucao()}
         titulo="Devolver as intimações ao painel de gestor?"
-        descricao="As publicações voltam para a triagem sem responsável. As tarefas ainda não iniciadas saem da esteira; as tarefas já iniciadas (redação, revisão ou pronto para protocolo) saem do quadro e ficam guardadas na aba Arquivados, de onde podem ser restauradas. O que já está protocolado permanece com o advogado. A análise da IA e a data sugerida não são alteradas."
+        descricao="As publicações em fila voltam para a triagem sem responsável. As tarefas ainda não iniciadas dessas publicações saem da esteira; as tarefas já iniciadas saem do quadro e ficam guardadas na aba Arquivados, de onde podem ser restauradas, incluindo prazos avulsos ou tarefas que ficaram sem publicação vinculada após a exclusão da publicação. O que já está protocolado permanece com o advogado. A análise da IA e a data sugerida não são alteradas."
         textoConfirmar="Devolver ao painel"
         variante="danger"
         carregando={devolver.isPending}

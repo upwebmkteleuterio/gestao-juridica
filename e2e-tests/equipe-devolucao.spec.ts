@@ -7,6 +7,7 @@ import {
   entrar,
   gerarNumeroCnj,
   limparMarcoZero,
+  limparProcessoPorNumero,
   mascararCnj,
   removerContaTeste,
   removerIntimacao,
@@ -23,6 +24,7 @@ let numero: string;
 let intimacaoId: string;
 let segundaIntimacaoId: string | null = null;
 let segundoNumero = "";
+let numeroTarefaSemPublicacao = "";
 let marcoZeroLimpo = false;
 
 test.beforeEach(async ({ page }) => {
@@ -47,11 +49,13 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(async () => {
   await removerIntimacao(intimacaoId);
   if (segundaIntimacaoId) await removerIntimacao(segundaIntimacaoId);
+  if (numeroTarefaSemPublicacao) await limparProcessoPorNumero(numeroTarefaSemPublicacao);
   if (marcoZeroLimpo) await limparMarcoZero();
   await removerContaTeste(membro);
   await removerContaTeste(conta);
   segundaIntimacaoId = null;
   segundoNumero = "";
+  numeroTarefaSemPublicacao = "";
   marcoZeroLimpo = false;
 });
 
@@ -156,4 +160,57 @@ test("devolver arquiva trabalho iniciado e permite redistribuir a publicação",
   await expect(
     page.locator("div[data-card]").filter({ hasText: mascararCnj(segundoNumero) }),
   ).toHaveCount(1);
+});
+
+test("devolver arquiva tarefa sem publicação vinculada e zera a carga", async ({
+  page,
+}) => {
+  do {
+    numeroTarefaSemPublicacao = gerarNumeroCnj();
+  } while (numeroTarefaSemPublicacao === numero || numeroTarefaSemPublicacao === segundoNumero);
+  await criarTarefaTeste({
+    numero: numeroTarefaSemPublicacao,
+    advogadoId: membro.id,
+    etapa: "redacao",
+    tipoPeca: "Peça sem publicação E2E",
+    intimacaoId: null,
+  });
+
+  await page.goto("/equipe");
+  await page
+    .getByTestId(`equipe-advogado-${membro.id}`)
+    .getByRole("button", { name: "Devolver 2 ao painel" })
+    .click();
+
+  const confirmacao = page.getByRole("dialog", {
+    name: "Devolver as intimações ao painel de gestor?",
+  });
+  await expect(confirmacao).toBeVisible();
+  await confirmacao.getByRole("button", { name: "Devolver ao painel" }).click();
+  await expect(
+    page.getByText(/publicação devolvida à triagem.*1 tarefa em andamento foi arquivada/),
+  ).toBeVisible();
+
+  await expect(
+    page
+      .getByTestId(`equipe-advogado-${membro.id}`)
+      .getByRole("button", { name: /Devolver .* ao painel/ }),
+  ).toHaveCount(0);
+
+  await page.goto("/esteira");
+  await expect(
+    page.locator("div[data-card]").filter({
+      hasText: mascararCnj(numeroTarefaSemPublicacao),
+    }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Arquivados" }).click();
+  const tarefaArquivada = page
+    .locator("li")
+    .filter({ hasText: "Peça sem publicação E2E" });
+  await expect(
+    tarefaArquivada.getByText("Peça sem publicação E2E", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    tarefaArquivada.getByRole("button", { name: "Restaurar" }),
+  ).toBeVisible();
 });
