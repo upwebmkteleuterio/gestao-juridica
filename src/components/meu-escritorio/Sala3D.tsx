@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import type { AdvogadoDaSala } from "@/types";
 import { Button, FormField, Select } from "@/components/kit";
@@ -21,6 +21,8 @@ interface Sala3DProps {
   advogados: AdvogadoDaSala[];
   selecionadoId: string | null;
   onSelecionar: (advogado: AdvogadoDaSala) => void;
+  /** Chamado quando o navegador não consegue abrir a cena 3D. */
+  onFalha: () => void;
 }
 
 interface CameraControles {
@@ -253,17 +255,53 @@ function CartoesProjetados({ pontos, refsCartoes, controles, andares, andaresVis
   return null;
 }
 
+/* Mesmos atributos usados no Canvas: pedir "high-performance" com antialias
+   faz a criação do contexto falhar em máquinas sem aceleração de hardware. */
+const ATRIBUTOS_WEBGL: WebGLContextAttributes = {
+  antialias: false,
+  alpha: true,
+  powerPreference: "default",
+  failIfMajorPerformanceCaveat: false,
+};
+
 /** A sala só é montada quando o navegador consegue criar um contexto WebGL. */
 function temWebGL() {
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+    const contexto = canvas.getContext("webgl2", ATRIBUTOS_WEBGL) ?? canvas.getContext("webgl", ATRIBUTOS_WEBGL);
+    if (!contexto) return false;
+    /* O contexto de teste é descartado na hora: o navegador limita quantos
+       contextos WebGL podem existir por página e um vazamento aqui impede a
+       cena real de abrir. */
+    (contexto.getExtension("WEBGL_lose_context") as WEBGL_lose_context | null)?.loseContext();
+    return true;
   } catch {
     return false;
   }
 }
 
-export default function Sala3D({ advogados, selecionadoId, onSelecionar }: Sala3DProps) {
+function AvisoSem3D({ onFalha }: { onFalha: () => void }) {
+  return <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
+    <p className="text-xs text-muted-foreground">Não foi possível abrir a sala em 3D neste navegador. Se a aceleração de hardware estiver desativada, ative-a e recarregue a página.</p>
+    <Button size="sm" variant="secondary" onClick={onFalha}>Ver como lista</Button>
+  </div>;
+}
+
+/** Falha ao criar o contexto WebGL não pode derrubar a tela. */
+class LimiteDaSala extends Component<{ children: ReactNode; onFalha: () => void }, { falhou: boolean }> {
+  state = { falhou: false };
+
+  static getDerivedStateFromError() {
+    return { falhou: true };
+  }
+
+  render() {
+    if (this.state.falhou) return <AvisoSem3D onFalha={this.props.onFalha} />;
+    return this.props.children;
+  }
+}
+
+export default function Sala3D({ advogados, selecionadoId, onSelecionar, onFalha }: Sala3DProps) {
   const andares = Math.max(1, Math.ceil(advogados.length / 3));
   const [andarSelecionado, setAndarSelecionado] = useState("todos");
   const [controles, setControles] = useState<CameraControles>({ azimute: 0.75, elevacao: 0.5, zoom: null });
@@ -319,11 +357,13 @@ export default function Sala3D({ advogados, selecionadoId, onSelecionar }: Sala3
       <Button size="icon-sm" aria-label="Aumentar zoom" onClick={() => setControles((valor) => ({ ...valor, zoom: Math.min(110, (valor.zoom ?? zoomEfetivo.current) + 8) }))}>＋</Button>
       <Button size="sm" onClick={() => setControles({ azimute: 0.75, elevacao: 0.5, zoom: null })}>Centralizar</Button>
     </div>
-    {suportaWebGL ? <Canvas orthographic shadows dpr={[1, 1.75]} camera={{ zoom: 46, position: [24, 16, 26], near: 0.1, far: 400 }}>
-      <Iluminacao />
-      <Predio andares={andares} andaresVisiveis={andar} advogados={advogados} selecionadoId={selecionadoId} onSelecionar={onSelecionar} onTooltip={atualizarTooltip} />
-      <CartoesProjetados pontos={pontos} refsCartoes={refsCartoes} controles={controles} andares={andares} andaresVisiveis={andar} zoomEfetivo={zoomEfetivo} />
-    </Canvas> : <div className="flex h-full items-center justify-center px-8 text-center text-xs text-muted-foreground">Este navegador não conseguiu abrir a sala em 3D. Use a visão "Lista" para acompanhar os números da equipe.</div>}
+    {suportaWebGL ? <LimiteDaSala onFalha={onFalha}>
+      <Canvas orthographic shadows dpr={[1, 1.75]} gl={ATRIBUTOS_WEBGL} camera={{ zoom: 46, position: [24, 16, 26], near: 0.1, far: 400 }}>
+        <Iluminacao />
+        <Predio andares={andares} andaresVisiveis={andar} advogados={advogados} selecionadoId={selecionadoId} onSelecionar={onSelecionar} onTooltip={atualizarTooltip} />
+        <CartoesProjetados pontos={pontos} refsCartoes={refsCartoes} controles={controles} andares={andares} andaresVisiveis={andar} zoomEfetivo={zoomEfetivo} />
+      </Canvas>
+    </LimiteDaSala> : <AvisoSem3D onFalha={onFalha} />}
     <div className="pointer-events-none absolute inset-0 z-20">
       {suportaWebGL ? pontos.map(({ advogado }) => <button key={advogado.id} ref={(elemento) => { if (elemento) refsCartoes.current.set(advogado.id, elemento); else refsCartoes.current.delete(advogado.id); }} type="button" data-testid={`sala-card-${advogado.id}`} onClick={() => onSelecionar(advogado)} onPointerDown={(evento) => evento.stopPropagation()} className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-md border px-3 py-2 text-left shadow-md transition ${selecionadoId === advogado.id ? "border-gold-500 bg-navy-900 text-white ring-2 ring-gold-400" : "border-white/70 bg-white/90 text-navy-950"}`} style={{ left: "50%", top: "50%" }}>
         <strong className="block max-w-40 truncate text-xs">{advogado.nome_completo.split(/\s+/)[0]}</strong>

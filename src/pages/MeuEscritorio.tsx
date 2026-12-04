@@ -97,7 +97,7 @@ export default function MeuEscritorio() {
           <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground" aria-label="Legenda das bandejas">
             <span>Bandejas:</span><Badge className="bg-[#719ab6] text-white">Em aberto</Badge><Badge className="bg-[#d7ab52] text-navy-950">Entregues na semana</Badge><Badge className="bg-[#9d98b4] text-white">Semana anterior</Badge>
           </div>
-          <Suspense fallback={<Skeleton className="h-[620px]" />}><Sala3D advogados={dados.advogados} selecionadoId={selecionadoId} onSelecionar={(advogado) => setSelecionadoId(advogado.id)} /></Suspense>
+          <Suspense fallback={<Skeleton className="h-[620px]" />}><Sala3D advogados={dados.advogados} selecionadoId={selecionadoId} onSelecionar={(advogado) => setSelecionadoId(advogado.id)} onFalha={() => setVisao("lista")} /></Suspense>
         </> : <Panel><TableWrap><Table><TableHead><TableRow><TableHeaderCell>Advogado</TableHeaderCell><TableHeaderCell>Em aberto</TableHeaderCell><TableHeaderCell>Vencidos</TableHeaderCell><TableHeaderCell>Entregues na semana</TableHeaderCell><TableHeaderCell>Semana anterior</TableHeaderCell><TableHeaderCell>Variação</TableHeaderCell><TableHeaderCell>Iniciais em aberto</TableHeaderCell></TableRow></TableHead><TableBody>{dados.advogados.map((advogado) => <TableRow key={advogado.id} data-testid={`sala-linha-${advogado.id}`} onClick={() => setSelecionadoId(advogado.id)} onKeyDown={(evento) => { if (evento.key === "Enter" || evento.key === " ") { evento.preventDefault(); setSelecionadoId(advogado.id); } }} tabIndex={0} className="cursor-pointer">{conteudoTabela(advogado)}</TableRow>)}</TableBody></Table></TableWrap></Panel>}
       </>}
     </> : null}
