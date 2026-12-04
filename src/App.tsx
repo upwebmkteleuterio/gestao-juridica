@@ -15,6 +15,7 @@ import EsteiraPrazos from "./pages/EsteiraPrazos";
 import DjenMonitor from "./pages/DjenMonitor";
 import Equipe from "./pages/Equipe";
 import Relatorios from "./pages/Relatorios";
+import MeuEscritorio from "./pages/MeuEscritorio";
 import Iniciais from "./pages/Iniciais";
 
 const queryClient = new QueryClient({
@@ -67,6 +68,7 @@ const App = () => (
               <Route path="/equipe/novo" element={<Equipe />} />
               <Route path="/equipe/advogado/:id" element={<Equipe />} />
               <Route path="/relatorios" element={<Relatorios />} />
+              <Route path="/meu-escritorio" element={<MeuEscritorio />} />
             </Route>
           </Route>
           <Route path="*" element={<NotFound />} />

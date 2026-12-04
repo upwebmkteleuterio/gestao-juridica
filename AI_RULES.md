@@ -34,9 +34,10 @@
 # Rotas
 
 - Públicas: `/login`, `/auth/callback` e `/redefinir-senha`.
-- Protegidas por `ProtectedRoute` + `AppShell` (`<Outlet />`): `/painel`, `/painel/distribuicao`, `/painel/publicacao/:id`, `/painel/novo-processo`, `/painel/marco-zero`, `/painel/encerrar-pendencias`, `/painel/arquivar`, `/painel/excluir`, `/esteira`, `/esteira/tarefa/:id`, `/esteira/novo-prazo`, `/iniciais`, `/iniciais/nova`, `/iniciais/:id`, `/djen`, `/djen/nova-consulta`, `/djen/payload/:id`, `/equipe`, `/equipe/novo`, `/equipe/advogado/:id`, `/relatorios`.
+- Protegidas por `ProtectedRoute` + `AppShell` (`<Outlet />`): `/painel`, `/painel/distribuicao`, `/painel/publicacao/:id`, `/painel/novo-processo`, `/painel/marco-zero`, `/painel/encerrar-pendencias`, `/painel/arquivar`, `/painel/excluir`, `/esteira`, `/esteira/tarefa/:id`, `/esteira/novo-prazo`, `/iniciais`, `/iniciais/nova`, `/iniciais/:id`, `/djen`, `/djen/nova-consulta`, `/djen/payload/:id`, `/equipe`, `/equipe/novo`, `/equipe/advogado/:id`, `/relatorios`, `/meu-escritorio`.
 - Telas de modal/painel (1.1, 1.2, 2.1, 2.2, 3.1, 3.2, 4.1) são **sobreposições route-driven**: a rota base renderiza a tela de listagem e a rota da sobreposição renderiza a mesma tela com o modal/painel aberto, preservando o contexto. Fechar sempre volta para a rota base.
-- Perfis de acesso: `admin` (sócio/gestor) e `advogado`. Consulta DJEN e Relatórios são exclusivas do admin; a Equipe é do admin, com a lista em modo somente leitura para o advogado; Painel, Esteira e Iniciais são dos dois perfis.
+- Perfis de acesso: `admin` (sócio/gestor) e `advogado`. Consulta DJEN, Relatórios e Meu escritório são exclusivas do admin; a Equipe é do admin, com a lista em modo somente leitura para o advogado; Painel, Esteira e Iniciais são dos dois perfis.
+- **Meu escritório** é a sala do escritório em 3D (React Three Fiber, carregada sob demanda): todos os advogados visíveis aparecem, três mesas por andar, e as bandejas de blocos mostram carga em aberto, entregas da semana e da semana anterior. Os números semanais vêm do mesmo RPC dos Relatórios e `tarefas_prazos`/`iniciais` publicam em tempo real (publicação `supabase_realtime`), com atualização de reserva a cada 30s.
 
 ## Perfil do Sistema e regras de acesso
 

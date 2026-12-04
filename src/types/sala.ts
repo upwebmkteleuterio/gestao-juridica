@@ -1,0 +1,24 @@
+export interface AdvogadoDaSala {
+  id: string;
+  nome_completo: string;
+  perfil: string;
+  cargo: string | null;
+  ativo_distribuicao: boolean;
+  em_aberto: number;
+  vencidos: number;
+  criticos: number;
+  entregues_semana: number;
+  entregues_anterior: number;
+  variacao: number;
+  iniciais_abertas: number;
+}
+
+export interface SalaEscritorio {
+  advogados: AdvogadoDaSala[];
+  totais: {
+    em_aberto: number;
+    vencidos: number;
+    entregues_semana: number;
+    sem_entrega: number;
+  };
+}

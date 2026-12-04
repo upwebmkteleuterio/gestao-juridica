@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Building2,
   FileSignature,
   Kanban,
   LayoutDashboard,
@@ -67,6 +68,12 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
         perfis: ["admin", "advogado"],
       },
       {
+        para: "/meu-escritorio",
+        rotulo: "Meu escritório",
+        icone: Building2,
+        perfis: ["admin"],
+      },
+      {
         para: "/relatorios",
         rotulo: "Relatórios",
         icone: BarChart3,
@@ -87,5 +94,6 @@ export const DESCRICAO_MODULOS: Record<string, string> = {
     "Monitoramento das capturas oficiais, OABs e auditoria dos payloads.",
   "/equipe":
     "Cadastro da equipe, elegibilidade e controle de carga operacional.",
+  "/meu-escritorio": "Sala 3D com a carga e a produção de cada advogado.",
   "/relatorios": "Acompanhamento da produção semanal da equipe.",
 };
