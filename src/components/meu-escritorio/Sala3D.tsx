@@ -17,7 +17,9 @@ const MARINHO = 0x20354c;
 const MADEIRA = [0xdcbf95, 0xe4cba8, 0xdac09c, 0xe1c6a1];
 const FUNDO = 0xf3f2ef;
 const ALTURA_ANDAR = 3.9;
-const MESAS_POR_ANDAR = 3;
+const MESAS_POR_ANDAR = 5;
+const ESPACO_MESA = 4.5; // Espaçamento entre as cinco estações.
+const LARGURA_SALA = 24; // Piso dimensionado para cinco mesas com folga lateral.
 const CAMERA_INICIAL = { azimute: 0.32, elevacao: 0.34, zoom: 1 };
 
 /* Mesmos atributos no teste de suporte e na cena real: pedir
@@ -140,12 +142,15 @@ function construirSala(advogados: AdvogadoDaSala[]): CenaConstruida {
 
   const vidroJanela = new THREE.MeshStandardMaterial({ color: 0xd6e5eb, transparent: true, opacity: 0.19 });
   const janela = (p: THREE.Object3D) => {
-    caixa(p, 0, 0.39, -2.17, 14, 0.78, 0.13, BRANCO);
-    caixa(p, -6.92, 0.39, -1.52, 0.16, 0.78, 1.4, BRANCO);
-    for (const x of [-5.55, -1.85, 1.85, 5.55]) {
-      objeto(p, new THREE.BoxGeometry(3.58, 0.81, 0.035), vidroJanela, x, 1.205, -2.17);
-      caixa(p, x, 1.65, -2.17, 3.68, 0.06, 0.11, BRANCO);
-      for (const dx of [-1.81, 1.81]) caixa(p, x + dx, 1.2, -2.17, 0.065, 0.93, 0.12, BRANCO);
+    caixa(p, 0, 0.39, -2.17, LARGURA_SALA, 0.78, 0.13, BRANCO);
+    for (const lado of [-1, 1]) caixa(p, lado * (LARGURA_SALA / 2 - 0.08), 0.39, -1.52, 0.16, 0.78, 1.4, BRANCO);
+    const passo = LARGURA_SALA / 6;
+    const larguraVidro = passo - 0.12;
+    for (let indice = 0; indice < 6; indice++) {
+      const x = -LARGURA_SALA / 2 + passo * (indice + 0.5);
+      objeto(p, new THREE.BoxGeometry(larguraVidro, 0.81, 0.035), vidroJanela, x, 1.205, -2.17);
+      caixa(p, x, 1.65, -2.17, passo - 0.02, 0.06, 0.11, BRANCO);
+      for (const dx of [-(passo - 0.08) / 2, (passo - 0.08) / 2]) caixa(p, x + dx, 1.2, -2.17, 0.065, 0.93, 0.12, BRANCO);
     }
   };
   const luminaria = (p: THREE.Object3D) => {
@@ -174,11 +179,11 @@ function construirSala(advogados: AdvogadoDaSala[]): CenaConstruida {
     andares.push(piso);
     piso.position.set(0, n * ALTURA_ANDAR, -n * 2);
     janela(piso);
-    caixa(piso, 0, -0.18, 0, 14, 0.34, 4.5, BRANCO);
+    caixa(piso, 0, -0.18, 0, LARGURA_SALA, 0.34, 4.5, BRANCO);
     for (let j = 0; j < 16; j++) {
       const emenda = -4 + (j % 4) * 2;
-      for (const [a, b] of [[-7, emenda], [emenda, 7]]) {
-        caixa(piso, (a + b) / 2, 0.016, -2.1 + j * 0.28, b - a - 0.013, 0.038, 0.274, MADEIRA[(j + (a === -7 ? 0 : 1)) % 4]);
+      for (const [a, b] of [[-LARGURA_SALA / 2, emenda], [emenda, LARGURA_SALA / 2]]) {
+        caixa(piso, (a + b) / 2, 0.016, -2.1 + j * 0.28, b - a - 0.013, 0.038, 0.274, MADEIRA[(j + (a === -LARGURA_SALA / 2 ? 0 : 1)) % 4]);
       }
     }
     for (let i = 0; i < MESAS_POR_ANDAR; i++) {
@@ -191,7 +196,7 @@ function construirSala(advogados: AdvogadoDaSala[]): CenaConstruida {
       const feminino = advogado.sexo ? advogado.sexo === "F" : /a$/i.test(nome);
       const p = new THREE.Group();
       piso.add(p);
-      p.position.x = (i - 1) * 4.5;
+      p.position.x = (i - (MESAS_POR_ANDAR - 1) / 2) * ESPACO_MESA;
 
       caixa(p, 0, 1.02, 0.45, 4, 0.14, 1.48, BRANCO);
       for (const x of [-1.76, 1.76]) caixa(p, x, 0.51, 0.45, 0.13, 1, 1.24, BRANCO);
@@ -270,7 +275,7 @@ function construirSala(advogados: AdvogadoDaSala[]): CenaConstruida {
   const luz = new THREE.DirectionalLight(0xfff8e9, 1.65);
   luz.position.set(-5, 16, 10);
   luz.castShadow = true;
-  Object.assign(luz.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13 });
+  Object.assign(luz.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16 });
   luz.shadow.mapSize.set(2048, 2048);
   luz.shadow.normalBias = 0.025;
   luz.shadow.intensity = 0.38;
@@ -326,7 +331,7 @@ function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refToolt
     const selecionado = filtroAtual.current === "todos" ? null : Number(filtroAtual.current);
     const qtdAndares = sala.andares.length;
     const escalaBase = selecionado === null ? 2.55 + (qtdAndares - 1) * 2.5 : 3.1;
-    const escala = Math.max(escalaBase, 8.55 / aspecto) / controles.current.zoom;
+    const escala = Math.max(escalaBase, 13.2 / aspecto) / controles.current.zoom;
 
     const cameraOrto = camera as THREE.OrthographicCamera;
     cameraOrto.left = -escala * aspecto;
@@ -369,11 +374,28 @@ function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refToolt
   useEffect(() => {
     const tela = gl.domElement;
 
+    const advogadoSobPonteiro = (evento: PointerEvent) => {
+      const limite = tela.getBoundingClientRect();
+      const coordenadas = new THREE.Vector2(
+        ((evento.clientX - limite.left) / limite.width) * 2 - 1,
+        1 - ((evento.clientY - limite.top) / limite.height) * 2,
+      );
+      raio.current.setFromCamera(coordenadas, camera);
+      const gruposVisiveis = sala.pessoas.filter(({ andar }) => sala.andares[andar]?.visible).map(({ grupo }) => grupo);
+      const pessoaNaCena = raio.current.intersectObjects(gruposVisiveis, true)[0]?.object.userData.pessoa as string | undefined;
+      const pessoaNaBandeja = pessoaNaCena ?? (raio.current.intersectObjects(
+        sala.alvos.filter((alvo) => alvo.parent?.parent?.visible),
+        false,
+      )[0]?.object.userData.pessoa as string | undefined);
+      return pessoaNaBandeja ? sala.pessoas.find(({ advogado }) => advogado.id === pessoaNaBandeja)?.advogado ?? null : null;
+    };
+
     const consultar = (evento: PointerEvent) => {
       const dica = refTooltip.current;
       const limite = tela.getBoundingClientRect();
       const x = evento.clientX - limite.left;
       const y = evento.clientY - limite.top;
+      tela.style.cursor = advogadoSobPonteiro(evento) ? "pointer" : "";
       raio.current.setFromCamera(new THREE.Vector2((x / limite.width) * 2 - 1, 1 - (y / limite.height) * 2), camera);
       const acerto = raio.current.intersectObjects(sala.alvos.filter((alvo) => alvo.parent?.parent?.visible), false)[0];
       if (!dica) return;
@@ -386,18 +408,6 @@ function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refToolt
       dica.style.display = "block";
       dica.style.left = `${Math.max(4, Math.min(x + 12, limite.width - dica.offsetWidth - 6))}px`;
       dica.style.top = `${Math.max(4, y - 42)}px`;
-    };
-
-    const selecionarPessoa = (evento: PointerEvent) => {
-      const limite = tela.getBoundingClientRect();
-      raio.current.setFromCamera(
-        new THREE.Vector2(((evento.clientX - limite.left) / limite.width) * 2 - 1, 1 - ((evento.clientY - limite.top) / limite.height) * 2),
-        camera,
-      );
-      const acerto = raio.current.intersectObjects(sala.pessoas.filter(({ andar }) => sala.andares[andar]?.visible).map(({ grupo }) => grupo), true)[0];
-      const id = acerto?.object.userData.pessoa as string | undefined;
-      const pessoa = id ? sala.pessoas.find(({ advogado }) => advogado.id === id) : undefined;
-      if (pessoa) selecionar.current(pessoa.advogado);
     };
 
     const aoPressionar = (evento: PointerEvent) => {
@@ -413,6 +423,7 @@ function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refToolt
       const dy = evento.clientY - gesto.current.y;
       if (Math.hypot(dx, dy) > 4) gesto.current.movido = true;
       if (gesto.current.movido) {
+        tela.style.cursor = "";
         if (refTooltip.current) refTooltip.current.style.display = "none";
         controles.current.azimute = gesto.current.a - dx * 0.008;
         controles.current.elevacao = Math.max(0.1, Math.min(0.98, gesto.current.h + dy * 0.005));
@@ -424,17 +435,21 @@ function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refToolt
       gesto.current = null;
       if (eraGesto && !eraGesto.movido) {
         consultar(evento);
-        selecionarPessoa(evento);
+        const advogado = advogadoSobPonteiro(evento);
+        if (advogado) selecionar.current(advogado);
       }
     };
-    const aoCancelar = () => { gesto.current = null; };
+    const aoCancelar = () => { gesto.current = null; tela.style.cursor = ""; };
     const aoRolar = (evento: WheelEvent) => {
       evento.preventDefault();
       controles.current.zoom = Math.max(0.7, Math.min(2.2, controles.current.zoom * Math.exp(-evento.deltaY * 0.001)));
       if (refTooltip.current) refTooltip.current.style.display = "none";
       desenhar();
     };
-    const aoSair = () => { if (refTooltip.current) refTooltip.current.style.display = "none"; };
+    const aoSair = () => {
+      tela.style.cursor = "";
+      if (refTooltip.current) refTooltip.current.style.display = "none";
+    };
 
     tela.addEventListener("pointerdown", aoPressionar);
     tela.addEventListener("pointermove", aoMover);
@@ -467,7 +482,6 @@ function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refToolt
 export default function Sala3D({ advogados, selecionadoId, onSelecionar, onFalha }: Sala3DProps) {
   const qtdAndares = Math.max(1, Math.ceil(advogados.length / MESAS_POR_ANDAR));
   const [filtro, setFiltro] = useState("todos");
-  const [expandidos, setExpandidos] = useState<string[]>([]);
   const controles = useRef<Controles>({ ...CAMERA_INICIAL });
   const refDesenhar = useRef<(() => void) | null>(null);
   const refsCartoes = useRef(new Map<string, HTMLButtonElement>());
@@ -503,21 +517,18 @@ export default function Sala3D({ advogados, selecionadoId, onSelecionar, onFalha
       <div className="pointer-events-none absolute inset-0 z-20">
         {advogados.map((advogado) => {
           const nome = advogado.nome_completo.split(/\s+/)[0];
-          const expandido = expandidos.includes(advogado.id);
           const urgente = advogado.vencidos > 0;
           return <button
             key={advogado.id}
             type="button"
             ref={(elemento) => { if (elemento) refsCartoes.current.set(advogado.id, elemento); else refsCartoes.current.delete(advogado.id); }}
             data-testid={`sala-card-${advogado.id}`}
-            onClick={() => setExpandidos((atual) => atual.includes(advogado.id) ? atual.filter((id) => id !== advogado.id) : [...atual, advogado.id])}
+            onClick={() => onSelecionar(advogado)}
             style={{ left: "50%", top: "50%", display: "none" }}
             className={`sala-marcador pointer-events-auto absolute -translate-x-1/2 -translate-y-full ${urgente ? "urgente" : ""} ${selecionadoId === advogado.id ? "ring-2 ring-gold-400" : ""}`}
           >
             <strong className="block">{nome}</strong>
-            <span className="block">{expandido
-              ? `${advogado.em_aberto} abertos · ${advogado.entregues_semana} entregues · ${advogado.vencidos} vencidos`
-              : urgente ? `${advogado.vencidos} vencido${advogado.vencidos > 1 ? "s" : ""}` : `${advogado.em_aberto} em aberto`}</span>
+            <span className="block">{urgente ? `${advogado.vencidos} vencido${advogado.vencidos > 1 ? "s" : ""}` : `${advogado.em_aberto} em aberto`}</span>
           </button>;
         })}
       </div>

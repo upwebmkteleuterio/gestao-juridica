@@ -60,6 +60,8 @@ export const meuEscritorioService = {
         entregues_semana: entreguesSemana,
         entregues_anterior: entreguesAnterior,
         variacao: entreguesSemana - entreguesAnterior,
+        protocolados: atual?.protocolados ?? 0,
+        iniciais: atual?.iniciais ?? 0,
         iniciais_abertas: atual?.iniciais_abertas ?? 0,
         oculto_da_equipe: advogado.oculto_da_equipe,
       };

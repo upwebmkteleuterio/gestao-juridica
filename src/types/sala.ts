@@ -13,6 +13,8 @@ export interface AdvogadoDaSala {
   entregues_semana: number;
   entregues_anterior: number;
   variacao: number;
+  protocolados: number;
+  iniciais: number;
   iniciais_abertas: number;
 }
 

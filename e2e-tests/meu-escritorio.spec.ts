@@ -60,6 +60,12 @@ test("admin acompanha a carga da equipe e abre o painel pela sala e pela lista",
     await expect(cartao).toBeVisible();
     await expect(cartao).toContainText(nome);
     await expect(cartao).toContainText("1 em aberto");
+    await cartao.click({ timeout: TEMPO_ACAO });
+    const resumo = page.getByTestId("resumo-producao-texto");
+    await expect(resumo).toBeVisible();
+    await expect(resumo).toContainText(advogado.nome);
+    await expect(page.getByRole("button", { name: "Copiar" })).toBeVisible();
+    await page.getByRole("button", { name: "Fechar" }).click({ timeout: TEMPO_ACAO });
   } else {
     test.info().annotations.push({
       type: "ambiente",
@@ -72,6 +78,12 @@ test("admin acompanha a carga da equipe e abre o painel pela sala e pela lista",
   await page
     .getByRole("button", { name: "Lista", exact: true })
     .click({ timeout: TEMPO_ACAO });
+  const primeiraCelula = page.locator("tbody tr").first().getByRole("cell").first();
+  const primeiraAZ = (await primeiraCelula.textContent()) ?? "";
+  await page.locator("#sala-ordem").selectOption("za");
+  await expect(primeiraCelula).not.toHaveText(primeiraAZ);
+  await page.locator("#sala-ordem").selectOption("az");
+
   const linha = page.getByTestId(`sala-linha-${advogado.id}`);
   await expect(linha).toBeVisible();
   await expect(linha.getByRole("cell").nth(1)).toHaveText("1");
