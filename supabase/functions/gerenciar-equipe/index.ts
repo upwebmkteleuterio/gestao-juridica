@@ -18,6 +18,12 @@ const erro = (status: number, codigo: string, mensagem: string, detalhe?: unknow
 const emailValido = (valor: unknown): valor is string =>
   typeof valor === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor.trim());
 
+/* Sexo é opcional (só define o visual da figura na sala 3D). Aceita "M", "F"
+   ou ausente; qualquer outro valor é recusado. */
+const sexoDe = (valor: unknown): "M" | "F" | null => (valor === "M" || valor === "F" ? valor : null);
+const sexoInvalido = (valor: unknown) =>
+  valor !== undefined && valor !== null && valor !== "M" && valor !== "F";
+
 function conflitoBanco(error: { code?: string; message?: string }) {
   if (error.code === "23505") {
     if (error.message?.includes("advogados_oab_unico")) {
@@ -151,8 +157,9 @@ serve(async (request) => {
         const perfil = corpo.perfil;
         if (!nome || !emailValido(email) || !numero || !/^[A-Z]{2}$/.test(uf) ||
             (perfil !== "admin" && perfil !== "advogado") || typeof corpo.ativo_distribuicao !== "boolean" ||
-            typeof corpo.pode_entrar !== "boolean" || typeof corpo.senha !== "string" || corpo.senha.length < 8) {
-          return erro(400, "dados_invalidos", "Informe nome, e-mail válido, inscrição OAB/UF, perfil, controles e senha com ao menos 8 caracteres.");
+            typeof corpo.pode_entrar !== "boolean" || typeof corpo.senha !== "string" || corpo.senha.length < 8 ||
+            sexoInvalido(corpo.sexo)) {
+          return erro(400, "dados_invalidos", "Informe nome, e-mail válido, inscrição OAB/UF, perfil, controles e senha com ao menos 8 caracteres (o sexo, se informado, deve ser M ou F).");
         }
         const { data: criado, error: erroCriacao } = await admin.auth.admin.createUser({
           email,
@@ -178,6 +185,7 @@ serve(async (request) => {
           ativo_distribuicao: corpo.ativo_distribuicao,
           cargo: typeof corpo.cargo === "string" && corpo.cargo.trim() ? corpo.cargo.trim() : null,
           data_ingresso: typeof corpo.data_ingresso === "string" && corpo.data_ingresso ? corpo.data_ingresso : null,
+          sexo: sexoDe(corpo.sexo),
         }).eq("id", id);
         if (erroAtualizacao) {
           await admin.auth.admin.deleteUser(id);
@@ -206,8 +214,9 @@ serve(async (request) => {
         const uf = typeof corpo.oab_uf === "string" ? corpo.oab_uf.trim().toUpperCase() : "";
         const perfil = corpo.perfil;
         if (!id || !nome || !emailValido(email) || !numero || !/^[A-Z]{2}$/.test(uf) ||
-            (perfil !== "admin" && perfil !== "advogado") || typeof corpo.ativo_distribuicao !== "boolean") {
-          return erro(400, "dados_invalidos", "Informe os dados obrigatórios do profissional e uma OAB/UF válida.");
+            (perfil !== "admin" && perfil !== "advogado") || typeof corpo.ativo_distribuicao !== "boolean" ||
+            sexoInvalido(corpo.sexo)) {
+          return erro(400, "dados_invalidos", "Informe os dados obrigatórios do profissional e uma OAB/UF válida (o sexo, se informado, deve ser M ou F).");
         }
         const { data: antes, error: erroLeitura } = await admin.from("advogados")
           .select("*").eq("id", id).maybeSingle();
@@ -237,6 +246,7 @@ serve(async (request) => {
           perfil, ativo_distribuicao: corpo.ativo_distribuicao,
           cargo: typeof corpo.cargo === "string" && corpo.cargo.trim() ? corpo.cargo.trim() : null,
           data_ingresso: typeof corpo.data_ingresso === "string" && corpo.data_ingresso ? corpo.data_ingresso : null,
+          sexo: sexoDe(corpo.sexo),
         };
         const { error: erroAtualizacao } = await admin.from("advogados").update(depois).eq("id", id);
         if (erroAtualizacao) {

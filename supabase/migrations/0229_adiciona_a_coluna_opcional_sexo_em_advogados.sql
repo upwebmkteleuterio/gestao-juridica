@@ -1,0 +1,1 @@
+ALTER TABLE public.advogados ADD COLUMN sexo text CONSTRAINT advogados_sexo_valido CHECK (sexo IS NULL OR sexo IN ('M', 'F'));

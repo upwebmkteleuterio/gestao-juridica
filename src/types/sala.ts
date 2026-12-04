@@ -1,9 +1,12 @@
+import type { SexoAdvogado } from "./advogado";
+
 export interface AdvogadoDaSala {
   id: string;
   nome_completo: string;
   perfil: string;
   cargo: string | null;
   ativo_distribuicao: boolean;
+  sexo: SexoAdvogado | null;
   em_aberto: number;
   vencidos: number;
   criticos: number;

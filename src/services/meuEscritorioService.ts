@@ -17,7 +17,7 @@ export const meuEscritorioService = {
     const [advogadosResult, tarefasResult, producaoAtual, producaoAnterior] = await Promise.all([
       supabase
         .from("advogados")
-        .select("id, nome_completo, perfil, cargo, ativo_distribuicao, oculto_da_equipe")
+        .select("id, nome_completo, perfil, cargo, ativo_distribuicao, oculto_da_equipe, sexo")
         .order("nome_completo"),
       supabase
         .from("tarefas_prazos")
@@ -53,6 +53,7 @@ export const meuEscritorioService = {
         perfil: advogado.perfil,
         cargo: advogado.cargo,
         ativo_distribuicao: advogado.ativo_distribuicao,
+        sexo: advogado.sexo,
         em_aberto: tarefas.length,
         vencidos: tarefas.filter((tarefa) => (diasAte(tarefa.data_fatal) ?? 0) < 0).length,
         criticos: tarefas.filter((tarefa) => slaDeDataFatal(tarefa.data_fatal).critico).length,

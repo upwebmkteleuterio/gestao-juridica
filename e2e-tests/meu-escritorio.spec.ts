@@ -44,15 +44,34 @@ test("admin acompanha a carga da equipe e abre o painel pela sala e pela lista",
   await page.goto("/meu-escritorio");
 
   await expect(page.getByRole("heading", { name: "Meu escritório" })).toBeVisible();
-  await expect(page.getByTestId("sala-canvas")).toBeVisible();
-  await expect(page.locator('[data-testid="sala-canvas"] canvas')).toBeVisible();
+  // A sala só aparece depois da consulta da semana e do chunk 3D: mais lento
+  // que o padrão de 5s do Playwright.
+  await expect(page.getByTestId("sala-canvas")).toBeVisible({ timeout: TEMPO_ACAO });
 
-  const cartao = page.getByTestId(`sala-card-${advogado.id}`);
-  await expect(cartao).toBeVisible();
-  await expect(cartao).toContainText(nome);
-  await expect(cartao).toContainText("1 em aberto");
+  /* A cena exige WebGL. Em ambientes sem aceleração de hardware (CI/headless) o
+     app mostra o aviso de fallback — o que não pode acontecer é a sala abrir
+     vazia. O fluxo abaixo vale nos dois casos. */
+  const cena = page.locator('[data-testid="sala-canvas"] canvas');
+  const avisoSem3D = page.getByRole("button", { name: "Ver como lista" });
+  await expect(cena.or(avisoSem3D)).toBeVisible({ timeout: TEMPO_ACAO });
 
-  await page.getByRole("button", { name: "Lista" }).click({ timeout: TEMPO_ACAO });
+  if (await cena.isVisible()) {
+    const cartao = page.getByTestId(`sala-card-${advogado.id}`);
+    await expect(cartao).toBeVisible();
+    await expect(cartao).toContainText(nome);
+    await expect(cartao).toContainText("1 em aberto");
+  } else {
+    test.info().annotations.push({
+      type: "ambiente",
+      description:
+        "Sem WebGL neste ambiente: a cena 3D não pôde ser exercitada.",
+    });
+  }
+
+  // `exact` evita casar também com o botão "Ver como lista" do aviso sem 3D.
+  await page
+    .getByRole("button", { name: "Lista", exact: true })
+    .click({ timeout: TEMPO_ACAO });
   const linha = page.getByTestId(`sala-linha-${advogado.id}`);
   await expect(linha).toBeVisible();
   await expect(linha.getByRole("cell").nth(1)).toHaveText("1");

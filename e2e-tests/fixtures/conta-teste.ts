@@ -264,6 +264,20 @@ export async function removerContaTeste(
   if (error) throw new Error(`Falha ao remover o usuário de teste: ${error.message}`);
 }
 
+/**
+ * Remove um cadastro criado pela própria interface do app (ex.: pelo
+ * formulário da Equipe), localizado pelo e-mail corporativo informado.
+ */
+export async function removerContaPorEmail(email: string): Promise<void> {
+  if (!email) return;
+  const supabase = clienteAdmin();
+  const { data } = await comTimeout(
+    supabase.from("advogados").select("id").ilike("email_corporativo", email).maybeSingle(),
+    "select advogados (limpeza por e-mail)",
+  );
+  if (data?.id) await removerContaTeste({ id: data.id, email, senha: "" });
+}
+
 /** Autentica pela própria tela de login do app. */
 export async function entrar(page: Page, conta: ContaTeste): Promise<void> {
   await page.goto("/login");

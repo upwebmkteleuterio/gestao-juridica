@@ -1,6 +1,12 @@
 import type { DateOnly, ID, ISODate, PerfilUsuario } from "./common";
 
 /**
+ * Sexo informado no cadastro do profissional. Opcional: define apenas o visual
+ * da figura na sala 3D de "Meu escritório".
+ */
+export type SexoAdvogado = "M" | "F";
+
+/**
  * Tabela `advogados` — extensão do usuário de autenticação.
  * Armazena o perfil da equipe e a elegibilidade para a distribuição automática.
  */
@@ -17,6 +23,7 @@ export interface Advogado {
   /** Campos persistidos na tabela de advogados. */
   cargo?: string;
   data_ingresso?: DateOnly;
+  sexo?: SexoAdvogado | null;
 }
 
 export type AdvogadoInput = Omit<Advogado, "id" | "created_at">;
@@ -31,6 +38,7 @@ export interface MembroEquipeInput {
   faz_iniciais: boolean;
   cargo?: string;
   data_ingresso?: DateOnly;
+  sexo?: SexoAdvogado | null;
 }
 
 export interface CriarMembroEquipeInput extends MembroEquipeInput {

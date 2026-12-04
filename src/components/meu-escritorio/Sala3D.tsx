@@ -185,10 +185,10 @@ function construirSala(advogados: AdvogadoDaSala[]): CenaConstruida {
       const advogado = advogados[n * MESAS_POR_ANDAR + i];
       if (!advogado) continue;
       const nome = advogado.nome_completo.split(/\s+/)[0];
-      /* O protótipo guardava o sexo na mão. A base não tem esse campo, então
-         ele é deduzido do primeiro nome (Ana/Clara/Eva x Bruno/Daniel/Felipe)
-         — é o que decide uniforme e cabelo da figura. */
-      const feminino = /a$/i.test(nome);
+      /* O sexo informado no cadastro (opcional) decide uniforme e cabelo da
+         figura. Quando não foi informado, ele é deduzido do primeiro nome
+         (Ana/Clara/Eva x Bruno/Daniel/Felipe). */
+      const feminino = advogado.sexo ? advogado.sexo === "F" : /a$/i.test(nome);
       const p = new THREE.Group();
       piso.add(p);
       p.position.x = (i - 1) * 4.5;

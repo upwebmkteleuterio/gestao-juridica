@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Advogado } from "@/types";
 import { mensagemDeErro } from "./erros";
 
-const COLUNAS = "id, nome_completo, email_corporativo, oab_numero, oab_uf, perfil, ativo_distribuicao, faz_iniciais, cargo, data_ingresso, created_at";
+const COLUNAS = "id, nome_completo, email_corporativo, oab_numero, oab_uf, perfil, ativo_distribuicao, faz_iniciais, cargo, data_ingresso, sexo, created_at";
 
 function montar(linha: Advogado): Advogado {
   return {

@@ -44,6 +44,7 @@ const FORMULARIO_INICIAL: AdvogadoInput = {
   perfil: "advogado",
   ativo_distribuicao: true,
   faz_iniciais: false,
+  sexo: null,
 };
 
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -85,6 +86,7 @@ export function AdvogadoModal({ open, advogadoId, onClose }: AdvogadoModalProps)
       faz_iniciais: advogado.faz_iniciais,
       ...(advogado.cargo ? { cargo: advogado.cargo } : {}),
       ...(advogado.data_ingresso ? { data_ingresso: advogado.data_ingresso } : {}),
+      sexo: advogado.sexo ?? null,
     });
     const acesso = acessoQuery.data?.find((membro) => membro.id === advogado.id);
     if (acesso) setPodeEntrar(acesso.pode_entrar);
@@ -138,6 +140,7 @@ export function AdvogadoModal({ open, advogadoId, onClose }: AdvogadoModalProps)
       faz_iniciais: formulario.faz_iniciais,
       cargo: formulario.cargo?.trim() || undefined,
       data_ingresso: formulario.data_ingresso || undefined,
+      sexo: formulario.sexo ?? null,
     };
 
     try {
@@ -238,12 +241,20 @@ export function AdvogadoModal({ open, advogadoId, onClose }: AdvogadoModalProps)
             </FormField>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <FormField label="Cargo / função" htmlFor="advogado-cargo">
               <Input id="advogado-cargo" value={formulario.cargo ?? ""} onChange={(evento) => atualizarCampo("cargo", evento.target.value)} />
             </FormField>
             <FormField label="Data de ingresso" htmlFor="advogado-ingresso">
               <Input id="advogado-ingresso" type="date" value={formulario.data_ingresso ?? ""} onChange={(evento) => atualizarCampo("data_ingresso", evento.target.value)} />
+            </FormField>
+            <FormField label="Sexo (opcional)" htmlFor="advogado-sexo">
+              <Select id="advogado-sexo" value={formulario.sexo ?? ""} onChange={(evento) => atualizarCampo("sexo", (evento.target.value || null) as AdvogadoInput["sexo"])}>
+                <option value="">Não informar</option>
+                <option value="F">Feminino</option>
+                <option value="M">Masculino</option>
+              </Select>
+              <p className="mt-1 text-[10px] text-muted-foreground">Usado apenas para desenhar a figura na sala 3D de “Meu escritório”.</p>
             </FormField>
           </div>
 
