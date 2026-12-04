@@ -2,7 +2,8 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { Button, FormField, Select } from "@/components/kit";
-import type { AdvogadoDaSala, OrdemSala } from "@/types";
+import { useUiStore } from "@/store";
+import type { AdvogadoDaSala, OrdemSala, QualidadeSala } from "@/types";
 
 /* ---------------------------------------------------------------------------
  * Cena transposta do protótipo aprovado (docs/referencias/sala-original.js).
@@ -40,6 +41,9 @@ const NIVEIS_QUALIDADE: NivelQualidade[] = [
   { antialias: false, dpr: [1, 1], sombras: false, detalhe: "normal" },
 ];
 
+const INDICE_MANUAL: Record<Exclude<QualidadeSala, "auto">, number> = { maxima: 0, normal: 1, baixa: 2 };
+const ROTULOS_QUALIDADE = ["Máxima", "Normal", "Baixa"];
+
 function detectarNivelInicial(): number {
   let gl: WebGL2RenderingContext | WebGLRenderingContext | null = null;
   let nivel = NIVEIS_QUALIDADE.length - 1;
@@ -64,6 +68,10 @@ function detectarNivelInicial(): number {
     /* Devolver o contexto de teste é higiene — não muda a escolha do nível. */
   }
   return nivel;
+}
+
+function nivelParaEscolha(escolha: QualidadeSala): number {
+  return escolha === "auto" ? detectarNivelInicial() : INDICE_MANUAL[escolha];
 }
 
 interface Sala3DProps {
@@ -528,11 +536,13 @@ function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refToolt
 export default function Sala3D({ advogados, selecionadoId, onSelecionar, ordem, onOrdemChange, onFalha }: Sala3DProps) {
   const qtdAndares = Math.max(1, Math.ceil(advogados.length / MESAS_POR_ANDAR));
   const [filtro, setFiltro] = useState("todos");
+  const qualidadeSala = useUiStore((estado) => estado.qualidadeSala);
+  const setQualidadeSala = useUiStore((estado) => estado.setQualidadeSala);
   const controles = useRef<Controles>({ ...CAMERA_INICIAL });
   const refDesenhar = useRef<(() => void) | null>(null);
   const refsCartoes = useRef(new Map<string, HTMLButtonElement>());
   const refTooltip = useRef<HTMLDivElement>(null);
-  const [nivel, setNivel] = useState(detectarNivelInicial);
+  const [nivel, setNivel] = useState(() => nivelParaEscolha(qualidadeSala));
   const [sem3D, setSem3D] = useState(false);
   const qualidade = NIVEIS_QUALIDADE[nivel];
   /* Objeto estável entre renders: um novo a cada render faria o R3F reconfigurar o renderizador. */
@@ -545,6 +555,11 @@ export default function Sala3D({ advogados, selecionadoId, onSelecionar, ordem, 
     if (nivel < NIVEIS_QUALIDADE.length - 1) setNivel(nivel + 1);
     else setSem3D(true);
   };
+
+  useEffect(() => {
+    setNivel(nivelParaEscolha(qualidadeSala));
+    setSem3D(false);
+  }, [qualidadeSala]);
 
   useEffect(() => {
     if (filtro !== "todos" && Number(filtro) >= qtdAndares) setFiltro("todos");
@@ -575,7 +590,20 @@ export default function Sala3D({ advogados, selecionadoId, onSelecionar, ordem, 
           </FormField>
         </div>
       </div>
-      <Button variant="secondary" size="sm" onClick={() => { controles.current = { ...CAMERA_INICIAL }; refDesenhar.current?.(); }}>Restaurar câmera</Button>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="w-44">
+          <FormField label="Qualidade" htmlFor="sala-qualidade">
+            <Select id="sala-qualidade" value={qualidadeSala} onChange={(evento) => setQualidadeSala(evento.target.value as QualidadeSala)}>
+              <option value="auto">Automática</option>
+              <option value="maxima">Máxima</option>
+              <option value="normal">Normal</option>
+              <option value="baixa">Baixa</option>
+            </Select>
+          </FormField>
+        </div>
+        <span className="text-[10px] text-muted-foreground">{sem3D ? "3D indisponível" : `em uso: ${ROTULOS_QUALIDADE[nivel]}`}</span>
+        <Button variant="secondary" size="sm" onClick={() => { controles.current = { ...CAMERA_INICIAL }; refDesenhar.current?.(); }}>Restaurar câmera</Button>
+      </div>
     </div>
 
     <div data-testid="sala-canvas" role="img" aria-label="Sala do escritório em 3D com a carga de cada advogado" className="relative h-[620px] overflow-hidden rounded-md border border-border bg-[#f3f2ef]">

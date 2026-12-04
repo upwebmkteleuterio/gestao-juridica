@@ -4,6 +4,7 @@ import type {
   CriterioDistribuicao,
   FiltroIntimacoes,
   ID,
+  QualidadeSala,
   StatusInicial,
   UrgenciaEsteira,
 } from "@/types";
@@ -35,6 +36,7 @@ interface UiState {
   filtroIniciais: FiltroIniciais;
   abaIniciais: AbaIniciais;
   criterioDistribuicao: CriterioDistribuicao;
+  qualidadeSala: QualidadeSala;
   scrollPorRota: Record<string, number>;
   rascunhoPrazoManual: Record<string, unknown>;
   /** Evita reaplicar as preferências padrão a cada abertura. */
@@ -58,6 +60,7 @@ interface UiState {
   setFiltroIniciais: (filtro: Partial<FiltroIniciais>) => void;
   setAbaIniciais: (abaIniciais: AbaIniciais) => void;
   setCriterioDistribuicao: (criterio: CriterioDistribuicao) => void;
+  setQualidadeSala: (qualidade: QualidadeSala) => void;
   registrarScroll: (rota: string, posicao: number) => void;
   setRascunhoPrazoManual: (rascunho: Record<string, unknown>) => void;
   limparRascunhoPrazoManual: () => void;
@@ -116,6 +119,7 @@ export const useUiStore = create<UiState>()(
       filtroIniciais: FILTRO_INICIAIS,
       abaIniciais: "iniciais",
       criterioDistribuicao: "igualitario",
+      qualidadeSala: "auto",
       scrollPorRota: {},
       rascunhoPrazoManual: {},
       preferenciasIniciadas: false,
@@ -139,6 +143,7 @@ export const useUiStore = create<UiState>()(
       setAbaIniciais: (abaIniciais) => set({ abaIniciais }),
       setCriterioDistribuicao: (criterioDistribuicao) =>
         set({ criterioDistribuicao }),
+      setQualidadeSala: (qualidadeSala) => set({ qualidadeSala }),
       registrarScroll: (rota, posicao) =>
         set({ scrollPorRota: { ...get().scrollPorRota, [rota]: posicao } }),
       setRascunhoPrazoManual: (rascunhoPrazoManual) => set({ rascunhoPrazoManual }),
@@ -161,6 +166,7 @@ export const useUiStore = create<UiState>()(
         filtroIniciais: estado.filtroIniciais,
         abaIniciais: estado.abaIniciais,
         criterioDistribuicao: estado.criterioDistribuicao,
+        qualidadeSala: estado.qualidadeSala,
         scrollPorRota: estado.scrollPorRota,
         rascunhoPrazoManual: estado.rascunhoPrazoManual,
         preferenciasIniciadas: estado.preferenciasIniciadas,
@@ -180,6 +186,7 @@ export const useUiStore = create<UiState>()(
           abaEsteira: salvo?.abaEsteira === "arquivados" ? "arquivados" : "pipeline",
           filtroIniciais: normalizarFiltroIniciais(salvo?.filtroIniciais),
           abaIniciais: salvo?.abaIniciais === "tudo" ? "tudo" : "iniciais",
+          qualidadeSala: salvo?.qualidadeSala === "maxima" || salvo?.qualidadeSala === "normal" || salvo?.qualidadeSala === "baixa" ? salvo.qualidadeSala : "auto",
           iniciaisIniciada: salvo?.iniciaisIniciada ?? estadoAtual.iniciaisIniciada,
           esteiraIniciada: formatoAntigo ? false : salvo?.esteiraIniciada ?? estadoAtual.esteiraIniciada,
         };
