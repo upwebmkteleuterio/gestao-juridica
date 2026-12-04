@@ -146,6 +146,50 @@
   .label-kit {
     @apply text-[10px] font-semibold uppercase tracking-[1.2px] text-muted-foreground;
   }
+
+  /* Cartões flutuantes da sala 3D — visual do protótipo aprovado. */
+  .sala-marcador {
+    background: #243648eb;
+    color: #ffffff;
+    border: 1px solid #ffffff80;
+    border-radius: 7px;
+    padding: 5px 10px;
+    box-shadow: 0 3px 12px #10273a20;
+    font: 11px system-ui;
+    overflow: hidden;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .sala-marcador span {
+    font-size: 10px;
+    color: #e3e6e7;
+  }
+
+  .sala-marcador.urgente {
+    border-color: #c69f61;
+  }
+
+  .sala-marcador.urgente::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, transparent, #eabc6355, transparent);
+    animation: sala-subir 3.6s ease-out infinite;
+    pointer-events: none;
+  }
+}
+
+@keyframes sala-subir {
+  0%,
+  20% {
+    transform: translateY(100%);
+  }
+
+  85%,
+  100% {
+    transform: translateY(-105%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

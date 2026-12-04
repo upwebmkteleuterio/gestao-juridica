@@ -94,8 +94,11 @@ export default function MeuEscritorio() {
       {dados.advogados.length === 0 ? <Panel><EmptyState titulo="Nenhum advogado para exibir" descricao="A equipe não tem advogados visíveis ou com carga e produção no período." /></Panel> : <>
         <SegmentedControl valor={visao} opcoes={[{ valor: "sala", rotulo: "Sala 3D" }, { valor: "lista", rotulo: "Lista" }]} onChange={(valor) => setVisao(valor as VisaoSala)} ariaLabel="Visão do escritório" />
         {visao === "sala" ? <>
-          <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground" aria-label="Legenda das bandejas">
-            <span>Bandejas:</span><Badge className="bg-[#719ab6] text-white">Em aberto</Badge><Badge className="bg-[#d7ab52] text-navy-950">Entregues na semana</Badge><Badge className="bg-[#9d98b4] text-white">Semana anterior</Badge>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-muted-foreground" aria-label="Legenda das bandejas">
+            <span className="flex items-center gap-2"><i className="inline-block h-3 w-3 rounded-[3px] bg-[#719ab6]" aria-hidden="true" />Em aberto</span>
+            <span className="flex items-center gap-2"><i className="inline-block h-3 w-3 rounded-[3px] bg-[#d7ab52]" aria-hidden="true" />Entregues nesta semana</span>
+            <span className="flex items-center gap-2"><i className="inline-block h-3 w-3 rounded-[3px] bg-[#9d98b4]" aria-hidden="true" />Semana anterior</span>
+            <small className="basis-full text-[10px]">Arraste para girar · Role para aproximar · Clique em uma pessoa para abrir a ficha</small>
           </div>
           <Suspense fallback={<Skeleton className="h-[620px]" />}><Sala3D advogados={dados.advogados} selecionadoId={selecionadoId} onSelecionar={(advogado) => setSelecionadoId(advogado.id)} onFalha={() => setVisao("lista")} /></Suspense>
         </> : <Panel><TableWrap><Table><TableHead><TableRow><TableHeaderCell>Advogado</TableHeaderCell><TableHeaderCell>Em aberto</TableHeaderCell><TableHeaderCell>Vencidos</TableHeaderCell><TableHeaderCell>Entregues na semana</TableHeaderCell><TableHeaderCell>Semana anterior</TableHeaderCell><TableHeaderCell>Variação</TableHeaderCell><TableHeaderCell>Iniciais em aberto</TableHeaderCell></TableRow></TableHead><TableBody>{dados.advogados.map((advogado) => <TableRow key={advogado.id} data-testid={`sala-linha-${advogado.id}`} onClick={() => setSelecionadoId(advogado.id)} onKeyDown={(evento) => { if (evento.key === "Enter" || evento.key === " ") { evento.preventDefault(); setSelecionadoId(advogado.id); } }} tabIndex={0} className="cursor-pointer">{conteudoTabela(advogado)}</TableRow>)}</TableBody></Table></TableWrap></Panel>}

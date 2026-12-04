@@ -1,20 +1,32 @@
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Canvas, useThree } from "@react-three/fiber";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
-import type { AdvogadoDaSala } from "@/types";
 import { Button, FormField, Select } from "@/components/kit";
+import type { AdvogadoDaSala } from "@/types";
 
-const CORES = {
-  navy: 0x20354c,
-  navyClaro: 0x2c4a68,
-  dourado: 0xd7ab52,
-  madeira: 0xdcbf95,
-  branco: 0xf7f8f6,
-  aberto: 0x719ab6,
-  semanaAnterior: 0x9d98b4,
-  verde: 0x5f9e78,
-  vermelho: 0xc2574f,
-  vidro: 0xdfe9ee,
+/* ---------------------------------------------------------------------------
+ * Cena transposta do protótipo aprovado (docs/referencias/sala-original.js).
+ * Medidas, materiais, luzes, figuras, móveis e câmera são os do protótipo —
+ * a única diferença é que os números vêm do banco em vez de dados de exemplo.
+ * ------------------------------------------------------------------------- */
+
+const CATEGORIAS = ["Em aberto", "Entregues na semana", "Entregues na semana anterior"];
+const CORES = [0x719ab6, 0xd7ab52, 0x9d98b4];
+const BRANCO = 0xf9faf8;
+const MARINHO = 0x20354c;
+const MADEIRA = [0xdcbf95, 0xe4cba8, 0xdac09c, 0xe1c6a1];
+const FUNDO = 0xf3f2ef;
+const ALTURA_ANDAR = 3.9;
+const MESAS_POR_ANDAR = 3;
+const CAMERA_INICIAL = { azimute: 0.32, elevacao: 0.34, zoom: 1 };
+
+/* Mesmos atributos no teste de suporte e na cena real: pedir
+   "high-performance" com antialias falha em máquinas sem aceleração de
+   hardware. A nitidez das bordas vem do dpr (até 2x), não do antialias. */
+const ATRIBUTOS_WEBGL: WebGLContextAttributes = {
+  antialias: false,
+  alpha: true,
+  powerPreference: "default",
 };
 
 interface Sala3DProps {
@@ -25,259 +37,23 @@ interface Sala3DProps {
   onFalha: () => void;
 }
 
-interface CameraControles {
+interface Controles {
   azimute: number;
   elevacao: number;
-  /** null = enquadramento automático de todo o prédio. */
-  zoom: number | null;
+  zoom: number;
 }
 
-interface PontoCartao {
+interface PontoPessoa {
   advogado: AdvogadoDaSala;
-  andarY: number;
-  mesaX: number;
+  grupo: THREE.Group;
+  andar: number;
 }
 
-function criarTexturaNome(nome: string) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 128;
-  const contexto = canvas.getContext("2d");
-  if (contexto) {
-    contexto.fillStyle = "#20354c";
-    contexto.fillRect(0, 0, canvas.width, canvas.height);
-    contexto.fillStyle = "#f7f8f6";
-    contexto.font = "600 34px Arial";
-    contexto.textAlign = "center";
-    contexto.textBaseline = "middle";
-    contexto.fillText(nome.slice(0, 30), canvas.width / 2, canvas.height / 2);
-  }
-  const textura = new THREE.CanvasTexture(canvas);
-  textura.colorSpace = THREE.SRGBColorSpace;
-  return textura;
-}
-
-function PlacaNome({ nome, x, y, selecionado, aoSelecionar }: { nome: string; x: number; y: number; selecionado: boolean; aoSelecionar: () => void }) {
-  const textura = useMemo(() => criarTexturaNome(nome), [nome]);
-  useEffect(() => () => textura.dispose(), [textura]);
-  return <mesh position={[x, y, -0.78]} rotation={[-Math.PI / 2, 0, 0]} onClick={aoSelecionar}>
-    <planeGeometry args={[1.35, 0.34]} />
-    <meshBasicMaterial map={textura} side={THREE.DoubleSide} />
-    {selecionado ? <mesh position={[0, 0, -0.01]}><planeGeometry args={[1.42, 0.41]} /><meshBasicMaterial color={CORES.dourado} side={THREE.DoubleSide} /></mesh> : null}
-  </mesh>;
-}
-
-function Pessoa({ x, y, z, advogado, aoSelecionar }: { x: number; y: number; z: number; advogado: AdvogadoDaSala; aoSelecionar: () => void }) {
-  const roupa = advogado.ativo_distribuicao ? (advogado.perfil === "admin" ? CORES.navyClaro : CORES.madeira) : 0x9b9b91;
-  return <group position={[x, y, z]} onClick={aoSelecionar}>
-    <mesh position={[0, 0.38, 0]} castShadow><cylinderGeometry args={[0.3, 0.38, 0.72, 12]} /><meshStandardMaterial color={roupa} /></mesh>
-    <mesh position={[0, 0.92, 0]} castShadow><sphereGeometry args={[0.25, 16, 12]} /><meshStandardMaterial color={0xe7c6a5} /></mesh>
-    <mesh position={[0, 1.07, -0.03]} castShadow><sphereGeometry args={[0.255, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color={0x493a31} /></mesh>
-    <mesh position={[0, 0.08, 0]}><boxGeometry args={[0.65, 0.08, 0.62]} /><meshStandardMaterial color={CORES.navy} /></mesh>
-    <mesh position={[0, 0.42, -0.27]}><boxGeometry args={[0.07, 0.7, 0.08]} /><meshStandardMaterial color={CORES.navy} /></mesh>
-  </group>;
-}
-
-function Bandeja({
-  advogado,
-  x,
-  y,
-  cor,
-  valor,
-  titulo,
-  selecionada,
-  aoSelecionar,
-  aoTooltip,
-}: {
-  advogado: AdvogadoDaSala;
-  x: number;
-  y: number;
-  cor: number;
-  valor: number;
-  titulo: string;
-  selecionada: boolean;
-  aoSelecionar: () => void;
-  aoTooltip: (texto: string, evento: THREE.Event | null) => void;
-}) {
-  const blocos = Math.ceil(valor / 5);
-  const mostrarTooltip = (evento: THREE.Event) => {
-    const vencidos = titulo === "Em aberto" && advogado.vencidos > 0 ? ` · ${advogado.vencidos} vencidas` : "";
-    aoTooltip(`${titulo} · ${valor} ${titulo === "Em aberto" ? "tarefas" : "entregas"}${vencidos}`, evento);
-  };
-  return <group position={[x, y, -0.35]} onPointerMove={mostrarTooltip} onPointerOut={() => aoTooltip("", null)} onClick={aoSelecionar}>
-    <mesh position={[0, 0.04, 0]} castShadow><boxGeometry args={[0.62, 0.1, 0.58]} /><meshStandardMaterial color={selecionada ? CORES.dourado : CORES.madeira} /></mesh>
-    {Array.from({ length: blocos }, (_, indice) => <mesh key={indice} position={[0, 0.15 + indice * 0.25, 0]} castShadow>
-      <boxGeometry args={[0.43, 0.22, 0.42]} />
-      <meshStandardMaterial color={cor} transparent opacity={0.72} roughness={0.22} metalness={0.08} />
-    </mesh>)}
-    <PlacaTexto texto={titulo === "Entregues na semana" ? "Na semana" : titulo} x={0} y={0.17} z={-0.43} cor={selecionada ? CORES.dourado : CORES.navyClaro} largura={0.76} />
-  </group>;
-}
-
-function PlacaTexto({ texto, x, y, z, cor, largura = 0.72 }: { texto: string; x: number; y: number; z: number; cor: number; largura?: number }) {
-  const textura = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 128;
-    const contexto = canvas.getContext("2d");
-    if (contexto) {
-      contexto.fillStyle = "#f7f8f6";
-      contexto.fillRect(0, 0, canvas.width, canvas.height);
-      contexto.fillStyle = "#20354c";
-      contexto.font = "600 38px Arial";
-      contexto.textAlign = "center";
-      contexto.textBaseline = "middle";
-      contexto.fillText(texto, canvas.width / 2, canvas.height / 2, 490);
-    }
-    const mapa = new THREE.CanvasTexture(canvas);
-    mapa.colorSpace = THREE.SRGBColorSpace;
-    return mapa;
-  }, [texto]);
-  useEffect(() => () => textura.dispose(), [textura]);
-  return <group position={[x, y, z]}>
-    <mesh><boxGeometry args={[largura, 0.28, 0.04]} /><meshStandardMaterial color={cor} /></mesh>
-    <mesh position={[0, 0, 0.026]}><planeGeometry args={[largura - 0.08, 0.2]} /><meshBasicMaterial map={textura} /></mesh>
-  </group>;
-}
-
-function Mesa({ advogado, andarY, mesaX, selecionado, onSelecionar, onTooltip }: {
-  advogado: AdvogadoDaSala;
-  andarY: number;
-  mesaX: number;
-  selecionado: boolean;
-  onSelecionar: () => void;
-  onTooltip: (texto: string, evento: THREE.Event | null) => void;
-}) {
-  const bandejas = [
-    { titulo: "Em aberto", valor: advogado.em_aberto, cor: CORES.aberto, dx: -0.78 },
-    { titulo: "Entregues na semana", valor: advogado.entregues_semana, cor: CORES.dourado, dx: 0 },
-    { titulo: "Semana anterior", valor: advogado.entregues_anterior, cor: CORES.semanaAnterior, dx: 0.78 },
-  ];
-  return <group>
-    <mesh position={[mesaX, andarY + 1.03, 0.2]} castShadow onClick={onSelecionar}><boxGeometry args={[2.9, 0.16, 1.9]} /><meshStandardMaterial color={CORES.madeira} /></mesh>
-    {[-1.25, 1.25].flatMap((dx) => [-0.55, 0.95].map((z) => <mesh key={`${dx}-${z}`} position={[mesaX + dx, andarY + 0.5, z + 0.2]} castShadow><boxGeometry args={[0.12, 1.05, 0.12]} /><meshStandardMaterial color={CORES.navyClaro} /></mesh>))}
-    <mesh position={[mesaX, andarY + 1.62, 0.91]} castShadow onClick={onSelecionar}><boxGeometry args={[1.0, 0.64, 0.08]} /><meshStandardMaterial color={CORES.navy} /></mesh>
-    <mesh position={[mesaX, andarY + 1.31, 0.91]}><boxGeometry args={[0.82, 0.05, 0.02]} /><meshStandardMaterial color={CORES.navyClaro} /></mesh>
-    <mesh position={[mesaX, andarY + 1.35, 0.91]}><boxGeometry args={[0.18, 0.08, 0.08]} /><meshStandardMaterial color={CORES.verde} /></mesh>
-    <mesh position={[mesaX, andarY + 0.85, 1.83]}><boxGeometry args={[0.76, 0.09, 0.68]} /><meshStandardMaterial color={CORES.navy} /></mesh>
-    <mesh position={[mesaX, andarY + 1.26, 1.83]}><boxGeometry args={[0.08, 0.78, 0.08]} /><meshStandardMaterial color={CORES.navy} /></mesh>
-    <mesh position={[mesaX, andarY + 0.28, 1.87]}><cylinderGeometry args={[0.28, 0.32, 0.09, 12]} /><meshStandardMaterial color={CORES.navy} /></mesh>
-    <mesh position={[mesaX, andarY + 0.55, 1.87]}><cylinderGeometry args={[0.07, 0.07, 0.5, 10]} /><meshStandardMaterial color={CORES.navy} /></mesh>
-    <Pessoa x={mesaX} y={andarY} z={1.62} advogado={advogado} aoSelecionar={onSelecionar} />
-    <PlacaNome nome={advogado.nome_completo} x={mesaX} y={andarY + 1.13} selecionado={selecionado} aoSelecionar={onSelecionar} />
-    {bandejas.map((bandeja) => <Bandeja key={bandeja.titulo} advogado={advogado} x={mesaX + bandeja.dx} y={andarY + 1.13} cor={bandeja.cor} valor={bandeja.valor} titulo={bandeja.titulo} selecionada={selecionado} aoSelecionar={onSelecionar} aoTooltip={onTooltip} />)}
-    {!advogado.ativo_distribuicao ? <PlacaTexto texto="Fora da distribuição" x={mesaX} y={andarY + 1.48} z={0.45} cor={CORES.navyClaro} largura={1.45} /> : null}
-    {advogado.vencidos > 0 ? <PlacaTexto texto="!" x={mesaX - 0.78} y={andarY + 1.85 + Math.ceil(advogado.em_aberto / 5) * 0.25} z={-0.34} cor={CORES.vermelho} largura={0.28} /> : null}
-  </group>;
-}
-
-function Predio({ andares, andaresVisiveis, advogados, selecionadoId, onSelecionar, onTooltip }: {
-  andares: number;
-  andaresVisiveis: number | null;
-  advogados: AdvogadoDaSala[];
-  selecionadoId: string | null;
-  onSelecionar: (advogado: AdvogadoDaSala) => void;
-  onTooltip: (texto: string, evento: THREE.Event | null) => void;
-}) {
-  return <group>
-    {Array.from({ length: andares }, (_, andar) => {
-      if (andaresVisiveis !== null && andaresVisiveis !== andar) return null;
-      const y = andar * 3.9;
-      const advogadosDoAndar = advogados.slice(andar * 3, andar * 3 + 3);
-      return <group key={andar}>
-        <mesh position={[0, y, 0]} receiveShadow><boxGeometry args={[14, 0.34, 4.5]} /><meshStandardMaterial color={CORES.madeira} /></mesh>
-        {Array.from({ length: 6 }, (_, ripa) => <mesh key={ripa} position={[-5.8 + ripa * 2.32, y + 0.18, 0]}><boxGeometry args={[0.045, 0.025, 4.35]} /><meshStandardMaterial color={0xc7a77d} /></mesh>)}
-        {[-4.4, 0, 4.4].map((x) => <group key={x} position={[x, y + 2.1, -2.12]}>
-          <mesh><boxGeometry args={[3.1, 1.45, 0.16]} /><meshStandardMaterial color={CORES.branco} /></mesh>
-          <mesh position={[0, 0, 0.09]}><boxGeometry args={[2.77, 1.12, 0.04]} /><meshStandardMaterial color={CORES.vidro} transparent opacity={0.48} /></mesh>
-          <mesh position={[0, 0, 0.12]}><boxGeometry args={[0.06, 1.12, 0.03]} /><meshStandardMaterial color={CORES.branco} /></mesh>
-        </group>)}
-        {advogadosDoAndar.map((advogado, indice) => {
-          const mesaX = (indice - 1) * 4.5;
-          return <Mesa key={advogado.id} advogado={advogado} andarY={y} mesaX={mesaX} selecionado={selecionadoId === advogado.id} onSelecionar={() => onSelecionar(advogado)} onTooltip={onTooltip} />;
-        })}
-      </group>;
-    })}
-  </group>;
-}
-
-function Iluminacao() {
-  return <>
-    <ambientLight intensity={1.4} />
-    <directionalLight position={[12, 22, 12]} intensity={2.2} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
-  </>;
-}
-
-function CartoesProjetados({ pontos, refsCartoes, controles, andares, andaresVisiveis, zoomEfetivo }: {
-  pontos: PontoCartao[];
-  refsCartoes: React.MutableRefObject<Map<string, HTMLButtonElement>>;
-  controles: CameraControles;
-  andares: number;
-  andaresVisiveis: number | null;
-  zoomEfetivo: React.MutableRefObject<number>;
-}) {
-  const { camera, size } = useThree();
-  const centro = useMemo(() => new THREE.Vector3(0, (andares - 1) * 1.95 + 1, 0), [andares]);
-  useFrame(() => {
-    const cameraOrto = camera as THREE.OrthographicCamera;
-    const distancia = 35;
-    /* Enquanto o gestor não der zoom manual, o prédio inteiro fica enquadrado:
-       nenhuma mesa (e nenhum cartão) pode nascer fora da área visível. */
-    const zoomAjuste = Math.min(size.width / 18, size.height / ((andares - 1) * 3.9 + 5.5)) * 0.95;
-    const zoom = controles.zoom ?? Math.max(12, zoomAjuste);
-    zoomEfetivo.current = zoom;
-    cameraOrto.position.set(
-      centro.x + distancia * Math.cos(controles.elevacao) * Math.sin(controles.azimute),
-      centro.y + distancia * Math.sin(controles.elevacao),
-      centro.z + distancia * Math.cos(controles.elevacao) * Math.cos(controles.azimute),
-    );
-    cameraOrto.lookAt(centro);
-    cameraOrto.zoom = zoom;
-    cameraOrto.updateProjectionMatrix();
-    cameraOrto.updateMatrixWorld(true);
-
-    for (const ponto of pontos) {
-      const elemento = refsCartoes.current.get(ponto.advogado.id);
-      if (!elemento) continue;
-      if (andaresVisiveis !== null && Math.floor(ponto.andarY / 3.9) !== andaresVisiveis) {
-        elemento.style.display = "none";
-        continue;
-      }
-      const posicaoMundo = new THREE.Vector3(ponto.mesaX, ponto.andarY + 2.7, 0.2);
-      const projetado = posicaoMundo.clone().project(cameraOrto);
-      const direcaoCamera = cameraOrto.getWorldDirection(new THREE.Vector3());
-      const atrasDaCamera = direcaoCamera.dot(posicaoMundo.clone().sub(cameraOrto.position)) <= 0;
-      elemento.style.display = atrasDaCamera ? "none" : "block";
-      elemento.style.left = `${(projetado.x * 0.5 + 0.5) * size.width}px`;
-      elemento.style.top = `${(-projetado.y * 0.5 + 0.5) * size.height}px`;
-    }
-  });
-  return null;
-}
-
-/* Mesmos atributos usados no Canvas: pedir "high-performance" com antialias
-   faz a criação do contexto falhar em máquinas sem aceleração de hardware. */
-const ATRIBUTOS_WEBGL: WebGLContextAttributes = {
-  antialias: false,
-  alpha: true,
-  powerPreference: "default",
-  failIfMajorPerformanceCaveat: false,
-};
-
-/** A sala só é montada quando o navegador consegue criar um contexto WebGL. */
-function temWebGL() {
-  try {
-    const canvas = document.createElement("canvas");
-    const contexto = canvas.getContext("webgl2", ATRIBUTOS_WEBGL) ?? canvas.getContext("webgl", ATRIBUTOS_WEBGL);
-    if (!contexto) return false;
-    /* O contexto de teste é descartado na hora: o navegador limita quantos
-       contextos WebGL podem existir por página e um vazamento aqui impede a
-       cena real de abrir. */
-    (contexto.getExtension("WEBGL_lose_context") as WEBGL_lose_context | null)?.loseContext();
-    return true;
-  } catch {
-    return false;
-  }
+interface CenaConstruida {
+  raiz: THREE.Group;
+  alvos: THREE.Object3D[];
+  pessoas: PontoPessoa[];
+  andares: THREE.Group[];
 }
 
 function AvisoSem3D({ onFalha }: { onFalha: () => void }) {
@@ -301,76 +77,453 @@ class LimiteDaSala extends Component<{ children: ReactNode; onFalha: () => void 
   }
 }
 
-export default function Sala3D({ advogados, selecionadoId, onSelecionar, onFalha }: Sala3DProps) {
-  const andares = Math.max(1, Math.ceil(advogados.length / 3));
-  const [andarSelecionado, setAndarSelecionado] = useState("todos");
-  const [controles, setControles] = useState<CameraControles>({ azimute: 0.75, elevacao: 0.5, zoom: null });
-  const [tooltip, setTooltip] = useState<{ texto: string; x: number; y: number } | null>(null);
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const refsCartoes = useRef(new Map<string, HTMLButtonElement>());
-  const arrasto = useRef<{ x: number; y: number } | null>(null);
-  const zoomEfetivo = useRef(46);
-  const [suportaWebGL] = useState(temWebGL);
-  const andar = andarSelecionado === "todos" ? null : Number(andarSelecionado);
-  const pontos = useMemo(() => advogados.map((advogado, indice) => ({ advogado, andarY: Math.floor(indice / 3) * 3.9, mesaX: (indice % 3 - 1) * 4.5 })), [advogados]);
+/* ------------------------------- construção ------------------------------- */
+
+function descartar(raiz: THREE.Object3D) {
+  raiz.traverse((no) => {
+    const malha = no as THREE.Mesh;
+    malha.geometry?.dispose();
+    const materiais = Array.isArray(malha.material) ? malha.material : malha.material ? [malha.material] : [];
+    for (const material of materiais) {
+      (material as THREE.MeshStandardMaterial).map?.dispose();
+      material.dispose();
+    }
+  });
+}
+
+function textoEmCanvas(texto: string, largura: number, altura: number, fonte: string, corTexto: string, corFundo: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = largura;
+  canvas.height = altura;
+  const contexto = canvas.getContext("2d");
+  if (contexto) {
+    contexto.fillStyle = corFundo;
+    contexto.fillRect(0, 0, largura, altura);
+    contexto.fillStyle = corTexto;
+    contexto.font = fonte;
+    contexto.textAlign = "center";
+    contexto.fillText(texto, largura / 2, altura * 0.71);
+  }
+  const textura = new THREE.CanvasTexture(canvas);
+  textura.colorSpace = THREE.SRGBColorSpace;
+  return textura;
+}
+
+function construirSala(advogados: AdvogadoDaSala[]): CenaConstruida {
+  const raiz = new THREE.Group();
+  const alvos: THREE.Object3D[] = [];
+  const pessoas: PontoPessoa[] = [];
+  const andares: THREE.Group[] = [];
+
+  const materiais = new Map<number, THREE.MeshStandardMaterial>();
+  const tinta = (cor: number) => {
+    if (!materiais.has(cor)) materiais.set(cor, new THREE.MeshStandardMaterial({ color: cor, flatShading: false }));
+    return materiais.get(cor) as THREE.MeshStandardMaterial;
+  };
+  const objeto = (p: THREE.Object3D, geo: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) => {
+    const malha = new THREE.Mesh(geo, material);
+    malha.position.set(x, y, z);
+    p.add(malha);
+    malha.castShadow = true;
+    malha.receiveShadow = true;
+    return malha;
+  };
+  const caixa = (p: THREE.Object3D, x: number, y: number, z: number, w: number, h: number, d: number, cor: number) =>
+    objeto(p, new THREE.BoxGeometry(w, h, d), tinta(cor), x, y, z);
+  const placa = (p: THREE.Object3D, texto: string, x: number, y: number, z: number, w: number) => {
+    const textura = textoEmCanvas(texto, 512, 96, "500 54px Arial", "#fff", "#20354c");
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: textura }));
+    sprite.position.set(x, y, z);
+    sprite.scale.set(w, (w * 96) / 512, 1);
+    p.add(sprite);
+  };
+
+  const vidroJanela = new THREE.MeshStandardMaterial({ color: 0xd6e5eb, transparent: true, opacity: 0.19 });
+  const janela = (p: THREE.Object3D) => {
+    caixa(p, 0, 0.39, -2.17, 14, 0.78, 0.13, BRANCO);
+    caixa(p, -6.92, 0.39, -1.52, 0.16, 0.78, 1.4, BRANCO);
+    for (const x of [-5.55, -1.85, 1.85, 5.55]) {
+      objeto(p, new THREE.BoxGeometry(3.58, 0.81, 0.035), vidroJanela, x, 1.205, -2.17);
+      caixa(p, x, 1.65, -2.17, 3.68, 0.06, 0.11, BRANCO);
+      for (const dx of [-1.81, 1.81]) caixa(p, x + dx, 1.2, -2.17, 0.065, 0.93, 0.12, BRANCO);
+    }
+  };
+  const luminaria = (p: THREE.Object3D) => {
+    caixa(p, -0.72, 1.13, -0.04, 0.28, 0.07, 0.24, MARINHO);
+    caixa(p, -0.72, 1.43, -0.04, 0.045, 0.58, 0.045, 0xb19b72);
+    objeto(p, new THREE.CylinderGeometry(0.09, 0.2, 0.17, 16), tinta(BRANCO), -0.72, 1.76, -0.04);
+    objeto(p, new THREE.CylinderGeometry(0.17, 0.17, 0.02, 16), new THREE.MeshBasicMaterial({ color: 0xffde9a }), -0.72, 1.67, -0.04);
+    const luzLocal = new THREE.PointLight(0xffc583, 1.35, 2.15);
+    luzLocal.position.set(-0.72, 1.6, -0.04);
+    p.add(luzLocal);
+  };
+  const vidros = CORES.map((cor) => new THREE.MeshPhysicalMaterial({
+    color: cor,
+    transparent: true,
+    opacity: 0.56,
+    depthWrite: false,
+    roughness: 0.13,
+    metalness: 0.06,
+    clearcoat: 1,
+  }));
+
+  const qtdAndares = Math.max(1, Math.ceil(advogados.length / MESAS_POR_ANDAR));
+  for (let n = 0; n < qtdAndares; n++) {
+    const piso = new THREE.Group();
+    raiz.add(piso);
+    andares.push(piso);
+    piso.position.set(0, n * ALTURA_ANDAR, -n * 2);
+    janela(piso);
+    caixa(piso, 0, -0.18, 0, 14, 0.34, 4.5, BRANCO);
+    for (let j = 0; j < 16; j++) {
+      const emenda = -4 + (j % 4) * 2;
+      for (const [a, b] of [[-7, emenda], [emenda, 7]]) {
+        caixa(piso, (a + b) / 2, 0.016, -2.1 + j * 0.28, b - a - 0.013, 0.038, 0.274, MADEIRA[(j + (a === -7 ? 0 : 1)) % 4]);
+      }
+    }
+    for (let i = 0; i < MESAS_POR_ANDAR; i++) {
+      const advogado = advogados[n * MESAS_POR_ANDAR + i];
+      if (!advogado) continue;
+      const nome = advogado.nome_completo.split(/\s+/)[0];
+      /* O protótipo guardava o sexo na mão. A base não tem esse campo, então
+         ele é deduzido do primeiro nome (Ana/Clara/Eva x Bruno/Daniel/Felipe)
+         — é o que decide uniforme e cabelo da figura. */
+      const feminino = /a$/i.test(nome);
+      const p = new THREE.Group();
+      piso.add(p);
+      p.position.x = (i - 1) * 4.5;
+
+      caixa(p, 0, 1.02, 0.45, 4, 0.14, 1.48, BRANCO);
+      for (const x of [-1.76, 1.76]) caixa(p, x, 0.51, 0.45, 0.13, 1, 1.24, BRANCO);
+      caixa(p, 0, 1.5, 0.59, 0.87, 0.52, 0.08, MARINHO);
+      caixa(p, 0, 1.22, 0.59, 0.12, 0.3, 0.1, MARINHO);
+      caixa(p, 0, 0.7, -0.72, 0.7, 0.15, 0.65, BRANCO);
+      objeto(p, new THREE.CylinderGeometry(0.35, 0.29, 0.66, 6), tinta(feminino ? 0xb8a37e : MARINHO), 0, 1.23, -0.68);
+      objeto(p, new THREE.SphereGeometry(0.34, 18, 12), tinta(0xf1e8da), 0, 1.88, -0.66);
+      objeto(p, new THREE.SphereGeometry(0.35, 18, 12), tinta(0x544d48), 0, 2.04, -0.7).scale.y = 0.63;
+      if (feminino) {
+        const mecha = (x: number, y: number, z: number, largura: number, altura: number, profundidade: number) => {
+          const m = objeto(p, new THREE.SphereGeometry(1, 14, 10), tinta(0x544d48), x, y, z);
+          m.scale.set(largura, altura, profundidade);
+          return m;
+        };
+        mecha(0, 1.76, -0.89, 0.35, 0.49, 0.2);
+        for (const lado of [-1, 1]) mecha(lado * 0.264, 1.77, -0.67, 0.096, 0.38, 0.13).rotation.z = lado * 0.07;
+      }
+
+      /* Planta de chão atrás do ombro direito da figura, do lado oposto à estante. */
+      const vaso = new THREE.Group();
+      p.add(vaso);
+      vaso.position.set(-1.12, 0.035, -1.46);
+      objeto(vaso, new THREE.CylinderGeometry(0.27, 0.2, 0.47, 16), tinta(0xf2eee6), 0, 0.235, 0);
+      objeto(vaso, new THREE.CylinderGeometry(0.249, 0.249, 0.018, 16), tinta(0x76614e), 0, 0.473, 0);
+      for (let folha = 0; folha < 9; folha++) {
+        const ramo = new THREE.Group();
+        vaso.add(ramo);
+        ramo.position.y = 0.48;
+        ramo.rotation.y = folha * 2.4;
+        ramo.rotation.z = 0.12 + (folha % 4) * 0.15;
+        const alturaFolha = 0.66 + (folha % 3) * 0.13;
+        objeto(ramo, new THREE.CylinderGeometry(0.011, 0.018, alturaFolha, 6), tinta(0x667f68), 0, alturaFolha / 2, 0);
+        const lamina = objeto(ramo, new THREE.SphereGeometry(1, 8, 6), tinta(folha % 2 ? 0x80957c : 0x667f68), -0.06, alturaFolha + 0.17, 0);
+        lamina.scale.set(0.085, 0.29, 0.032);
+        lamina.rotation.z = 0.32;
+      }
+
+      caixa(p, 1.25, 0.83, -1.54, 1.4, 0.12, 0.64, BRANCO);
+      for (const x of [0.61, 1.89]) caixa(p, x, 0.43, -1.54, 0.1, 0.84, 0.64, BRANCO);
+      caixa(p, 0, 0.93, 1.19, 1.2, 0.23, 0.1, MARINHO);
+      objeto(p, new THREE.PlaneGeometry(1.18, 0.22), new THREE.MeshBasicMaterial({ map: textoEmCanvas(nome, 384, 72, "500 48px Arial", "white", "#20354c") }), 0, 0.93, 1.242);
+      luminaria(p);
+
+      for (let k = 0; k < 3; k++) {
+        const x = k === 0 ? -1.32 : 1.25;
+        const z = k === 2 ? -1.54 : 0.66;
+        const base = k === 2 ? 0.9 : 1.1;
+        const valor = k === 0 ? advogado.em_aberto : k === 1 ? advogado.entregues_semana : advogado.entregues_anterior;
+        const altura = 0.032 * valor;
+        const bandeja = caixa(p, x, base + 0.028, z, 0.91, 0.055, 0.69, MARINHO);
+        const info = { nome, k, valor, vencidos: advogado.vencidos };
+        bandeja.userData.info = info;
+        alvos.push(bandeja);
+        const quantidade = Math.ceil(valor / 5);
+        for (let b = 0; b < quantidade; b++) {
+          const alturaBloco = altura / quantidade;
+          const geo = new THREE.BoxGeometry(0.84, alturaBloco * 0.92, 0.61);
+          const bloco = objeto(p, geo, vidros[k], x, base + 0.06 + (b + 0.5) * alturaBloco, z);
+          bloco.castShadow = false;
+          bloco.userData.info = info;
+          alvos.push(bloco);
+          bloco.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: CORES[k], transparent: true, opacity: 0.78 })));
+        }
+        if (k === 0 && advogado.vencidos) placa(p, "!", x, base + altura + 0.22, z, 0.55);
+      }
+
+      /* Toda a estação de trabalho responde ao clique (abre a ficha lateral). */
+      p.traverse((no) => { no.userData.pessoa = advogado.id; });
+      pessoas.push({ advogado, grupo: p, andar: n });
+    }
+  }
+
+  caixa(raiz, 0, -0.48, 0, 160, 0.15, 160, FUNDO);
+
+  const luz = new THREE.DirectionalLight(0xfff8e9, 1.65);
+  luz.position.set(-5, 16, 10);
+  luz.castShadow = true;
+  Object.assign(luz.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13 });
+  luz.shadow.mapSize.set(2048, 2048);
+  luz.shadow.normalBias = 0.025;
+  luz.shadow.intensity = 0.38;
+  luz.shadow.radius = 3;
+  raiz.add(luz, new THREE.HemisphereLight(0xffffff, 0xc2b6a7, 2));
+
+  return { raiz, alvos, pessoas, andares };
+}
+
+/* ---------------------------------- cena ---------------------------------- */
+
+function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refTooltip, aoSelecionar }: {
+  advogados: AdvogadoDaSala[];
+  filtro: string;
+  controles: React.MutableRefObject<Controles>;
+  /** Deixa o botão "Restaurar câmera" redesenhar a cena. */
+  refDesenhar: React.MutableRefObject<(() => void) | null>;
+  refsCartoes: React.MutableRefObject<Map<string, HTMLButtonElement>>;
+  refTooltip: React.RefObject<HTMLDivElement | null>;
+  aoSelecionar: (advogado: AdvogadoDaSala) => void;
+}) {
+  const { scene, camera, gl, invalidate } = useThree();
+  const sala = useMemo(() => construirSala(advogados), [advogados]);
+  const gesto = useRef<{ x: number; y: number; a: number; h: number; movido: boolean } | null>(null);
+  const raio = useRef(new THREE.Raycaster());
+  const filtroAtual = useRef(filtro);
+  const selecionar = useRef(aoSelecionar);
+  selecionar.current = aoSelecionar;
 
   useEffect(() => {
-    const wrapper = wrapperRef.current;
-    if (!wrapper) return;
-    const controlarRoda = (evento: WheelEvent) => {
-      evento.preventDefault();
-      setControles((valor) => ({ ...valor, zoom: THREE.MathUtils.clamp((valor.zoom ?? zoomEfetivo.current) - evento.deltaY * 0.035, 18, 110) }));
+    scene.add(sala.raiz);
+    gl.setClearColor(FUNDO);
+    gl.shadowMap.enabled = true;
+    gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    return () => {
+      scene.remove(sala.raiz);
+      descartar(sala.raiz);
     };
-    wrapper.addEventListener("wheel", controlarRoda, { passive: false });
-    return () => wrapper.removeEventListener("wheel", controlarRoda);
-  }, []);
+  }, [scene, gl, sala]);
 
-  function arrastar(evento: React.PointerEvent<HTMLDivElement>) {
-    if (!arrasto.current) return;
-    const dx = evento.clientX - arrasto.current.x;
-    const dy = evento.clientY - arrasto.current.y;
-    arrasto.current = { x: evento.clientX, y: evento.clientY };
-    setControles((valor) => ({ ...valor, azimute: valor.azimute - dx * 0.006, elevacao: THREE.MathUtils.clamp(valor.elevacao + dy * 0.006, 0.15, 1.35) }));
-  }
+  useEffect(() => {
+    filtroAtual.current = filtro;
+    sala.andares.forEach((piso, indice) => { piso.visible = filtro === "todos" || String(indice) === filtro; });
+    if (refTooltip.current) refTooltip.current.style.display = "none";
+  }, [filtro, sala, refTooltip]);
 
-  function atualizarTooltip(texto: string, evento: THREE.Event | null) {
-    if (!texto || !evento) {
-      setTooltip(null);
-      return;
+  const desenhar = useCallback(() => {
+    const tela = gl.domElement;
+    const largura = tela.clientWidth;
+    const altura = tela.clientHeight;
+    if (!largura || !altura) return;
+    const aspecto = largura / altura;
+    const selecionado = filtroAtual.current === "todos" ? null : Number(filtroAtual.current);
+    const qtdAndares = sala.andares.length;
+    const escalaBase = selecionado === null ? 2.55 + (qtdAndares - 1) * 2.5 : 3.1;
+    const escala = Math.max(escalaBase, 8.55 / aspecto) / controles.current.zoom;
+
+    const cameraOrto = camera as THREE.OrthographicCamera;
+    cameraOrto.left = -escala * aspecto;
+    cameraOrto.right = escala * aspecto;
+    cameraOrto.top = escala;
+    cameraOrto.bottom = -escala;
+    cameraOrto.near = 0.1;
+    cameraOrto.far = 150;
+    const y = selecionado === null ? ((qtdAndares - 1) * ALTURA_ANDAR) / 2 + 0.85 : selecionado * ALTURA_ANDAR + 1.15;
+    const z = selecionado === null ? -(qtdAndares - 1) * 0.8 : -(selecionado * 1.2 + 0.8);
+    const { azimute, elevacao } = controles.current;
+    cameraOrto.position.set(
+      26 * Math.cos(elevacao) * Math.sin(azimute),
+      y + 26 * Math.sin(elevacao),
+      z + 26 * Math.cos(elevacao) * Math.cos(azimute),
+    );
+    cameraOrto.lookAt(0, y, z);
+    cameraOrto.updateProjectionMatrix();
+    sala.raiz.updateMatrixWorld(true);
+    cameraOrto.updateMatrixWorld(true);
+
+    for (const { advogado, grupo, andar } of sala.pessoas) {
+      const cartao = refsCartoes.current.get(advogado.id);
+      if (!cartao) continue;
+      const posicao = grupo.localToWorld(new THREE.Vector3(0, 2.46, -0.7)).project(cameraOrto);
+      const fora = !sala.andares[andar]?.visible || Math.abs(posicao.x) > 0.96 || Math.abs(posicao.y) > 0.94;
+      cartao.style.display = fora ? "none" : "block";
+      cartao.style.left = `${50 + 50 * posicao.x}%`;
+      cartao.style.top = `${50 - 50 * posicao.y}%`;
     }
-    const mouse = (evento as unknown as { nativeEvent: PointerEvent }).nativeEvent;
-    const limite = wrapperRef.current?.getBoundingClientRect();
-    if (limite) setTooltip({ texto, x: mouse.clientX - limite.left + 12, y: mouse.clientY - limite.top + 12 });
-  }
+    /* Como no protótipo, a cena é desenhada sob demanda — nada de laço contínuo. */
+    invalidate();
+  }, [camera, controles, gl, invalidate, refsCartoes, sala]);
 
-  return <div ref={wrapperRef} data-testid="sala-canvas" role="img" aria-label="Sala do escritório em 3D com a carga de cada advogado" className="relative h-[620px] overflow-hidden rounded-md border border-border bg-gradient-to-b from-sky-50 to-stone-100 dark:from-navy-900 dark:to-navy-950" onPointerDown={(evento) => { if ((evento.target as HTMLElement).closest("button,select")) return; arrasto.current = { x: evento.clientX, y: evento.clientY }; }} onPointerMove={arrastar} onPointerUp={() => { arrasto.current = null; }} onPointerLeave={() => { arrasto.current = null; }}>
-    <div className="absolute bottom-3 left-3 z-30 w-48" onPointerDown={(evento) => evento.stopPropagation()}>
-      <FormField label="Andar" htmlFor="sala-andar">
-        <Select id="sala-andar" value={andarSelecionado} onChange={(evento) => setAndarSelecionado(evento.target.value)}>
-          <option value="todos">Todos os andares</option>
-          {Array.from({ length: andares }, (_, indice) => <option key={indice} value={indice}>Andar {indice + 1}</option>)}
-        </Select>
-      </FormField>
+  useEffect(() => {
+    refDesenhar.current = desenhar;
+    desenhar();
+  }, [desenhar, filtro, refDesenhar]);
+
+  useEffect(() => {
+    const tela = gl.domElement;
+
+    const consultar = (evento: PointerEvent) => {
+      const dica = refTooltip.current;
+      const limite = tela.getBoundingClientRect();
+      const x = evento.clientX - limite.left;
+      const y = evento.clientY - limite.top;
+      raio.current.setFromCamera(new THREE.Vector2((x / limite.width) * 2 - 1, 1 - (y / limite.height) * 2), camera);
+      const acerto = raio.current.intersectObjects(sala.alvos.filter((alvo) => alvo.parent?.parent?.visible), false)[0];
+      if (!dica) return;
+      const info = acerto?.object.userData.info as { nome: string; k: number; valor: number; vencidos: number } | undefined;
+      if (!acerto || !info) {
+        dica.style.display = "none";
+        return;
+      }
+      dica.textContent = `${info.nome} · ${CATEGORIAS[info.k]} · ${info.valor}${info.k === 0 ? ` (${info.vencidos} vencidos)` : ""}`;
+      dica.style.display = "block";
+      dica.style.left = `${Math.max(4, Math.min(x + 12, limite.width - dica.offsetWidth - 6))}px`;
+      dica.style.top = `${Math.max(4, y - 42)}px`;
+    };
+
+    const selecionarPessoa = (evento: PointerEvent) => {
+      const limite = tela.getBoundingClientRect();
+      raio.current.setFromCamera(
+        new THREE.Vector2(((evento.clientX - limite.left) / limite.width) * 2 - 1, 1 - ((evento.clientY - limite.top) / limite.height) * 2),
+        camera,
+      );
+      const acerto = raio.current.intersectObjects(sala.pessoas.filter(({ andar }) => sala.andares[andar]?.visible).map(({ grupo }) => grupo), true)[0];
+      const id = acerto?.object.userData.pessoa as string | undefined;
+      const pessoa = id ? sala.pessoas.find(({ advogado }) => advogado.id === id) : undefined;
+      if (pessoa) selecionar.current(pessoa.advogado);
+    };
+
+    const aoPressionar = (evento: PointerEvent) => {
+      gesto.current = { x: evento.clientX, y: evento.clientY, a: controles.current.azimute, h: controles.current.elevacao, movido: false };
+      tela.setPointerCapture(evento.pointerId);
+    };
+    const aoMover = (evento: PointerEvent) => {
+      if (!gesto.current) {
+        consultar(evento);
+        return;
+      }
+      const dx = evento.clientX - gesto.current.x;
+      const dy = evento.clientY - gesto.current.y;
+      if (Math.hypot(dx, dy) > 4) gesto.current.movido = true;
+      if (gesto.current.movido) {
+        if (refTooltip.current) refTooltip.current.style.display = "none";
+        controles.current.azimute = gesto.current.a - dx * 0.008;
+        controles.current.elevacao = Math.max(0.1, Math.min(0.98, gesto.current.h + dy * 0.005));
+        desenhar();
+      }
+    };
+    const aoSoltar = (evento: PointerEvent) => {
+      const eraGesto = gesto.current;
+      gesto.current = null;
+      if (eraGesto && !eraGesto.movido) {
+        consultar(evento);
+        selecionarPessoa(evento);
+      }
+    };
+    const aoCancelar = () => { gesto.current = null; };
+    const aoRolar = (evento: WheelEvent) => {
+      evento.preventDefault();
+      controles.current.zoom = Math.max(0.7, Math.min(2.2, controles.current.zoom * Math.exp(-evento.deltaY * 0.001)));
+      if (refTooltip.current) refTooltip.current.style.display = "none";
+      desenhar();
+    };
+    const aoSair = () => { if (refTooltip.current) refTooltip.current.style.display = "none"; };
+
+    tela.addEventListener("pointerdown", aoPressionar);
+    tela.addEventListener("pointermove", aoMover);
+    tela.addEventListener("pointerup", aoSoltar);
+    tela.addEventListener("pointercancel", aoCancelar);
+    tela.addEventListener("pointerleave", aoSair);
+    tela.addEventListener("wheel", aoRolar, { passive: false });
+    const observador = new ResizeObserver(() => {
+      desenhar();
+      /* O R3F reajusta a câmera ao mudar o tamanho; o quadro seguinte volta ao enquadramento do protótipo. */
+      requestAnimationFrame(() => desenhar());
+    });
+    observador.observe(tela);
+    return () => {
+      tela.removeEventListener("pointerdown", aoPressionar);
+      tela.removeEventListener("pointermove", aoMover);
+      tela.removeEventListener("pointerup", aoSoltar);
+      tela.removeEventListener("pointercancel", aoCancelar);
+      tela.removeEventListener("pointerleave", aoSair);
+      tela.removeEventListener("wheel", aoRolar);
+      observador.disconnect();
+    };
+  }, [camera, controles, desenhar, gl, refTooltip, sala]);
+
+  return null;
+}
+
+/* --------------------------------- página --------------------------------- */
+
+export default function Sala3D({ advogados, selecionadoId, onSelecionar, onFalha }: Sala3DProps) {
+  const qtdAndares = Math.max(1, Math.ceil(advogados.length / MESAS_POR_ANDAR));
+  const [filtro, setFiltro] = useState("todos");
+  const [expandidos, setExpandidos] = useState<string[]>([]);
+  const controles = useRef<Controles>({ ...CAMERA_INICIAL });
+  const refDesenhar = useRef<(() => void) | null>(null);
+  const refsCartoes = useRef(new Map<string, HTMLButtonElement>());
+  const refTooltip = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (filtro !== "todos" && Number(filtro) >= qtdAndares) setFiltro("todos");
+  }, [filtro, qtdAndares]);
+
+  const rotuloAndar = (indice: number) =>
+    qtdAndares === 2 ? (indice === 0 ? "Térreo" : "Superior") : `Andar ${indice + 1}`;
+
+  return <div className="space-y-3">
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="w-52">
+        <FormField label="Andar" htmlFor="sala-andar">
+          <Select id="sala-andar" value={filtro} onChange={(evento) => setFiltro(evento.target.value)}>
+            <option value="todos">Visão geral</option>
+            {Array.from({ length: qtdAndares }, (_, indice) => <option key={indice} value={String(indice)}>{rotuloAndar(indice)}</option>)}
+          </Select>
+        </FormField>
+      </div>
+      <Button variant="secondary" size="sm" onClick={() => { controles.current = { ...CAMERA_INICIAL }; refDesenhar.current?.(); }}>Restaurar câmera</Button>
     </div>
-    <div className="absolute bottom-3 right-3 z-30 flex gap-2" onPointerDown={(evento) => evento.stopPropagation()}>
-      <Button size="icon-sm" aria-label="Diminuir zoom" onClick={() => setControles((valor) => ({ ...valor, zoom: Math.max(18, (valor.zoom ?? zoomEfetivo.current) - 8) }))}>−</Button>
-      <Button size="icon-sm" aria-label="Aumentar zoom" onClick={() => setControles((valor) => ({ ...valor, zoom: Math.min(110, (valor.zoom ?? zoomEfetivo.current) + 8) }))}>＋</Button>
-      <Button size="sm" onClick={() => setControles({ azimute: 0.75, elevacao: 0.5, zoom: null })}>Centralizar</Button>
+
+    <div data-testid="sala-canvas" role="img" aria-label="Sala do escritório em 3D com a carga de cada advogado" className="relative h-[620px] overflow-hidden rounded-md border border-border bg-[#f3f2ef]">
+      <LimiteDaSala onFalha={onFalha}>
+        <Canvas frameloop="demand" orthographic shadows dpr={[1, 2]} gl={ATRIBUTOS_WEBGL} camera={{ position: [8, 11, 24], zoom: 1, near: 0.1, far: 150 }}>
+          <Cena advogados={advogados} filtro={filtro} controles={controles} refDesenhar={refDesenhar} refsCartoes={refsCartoes} refTooltip={refTooltip} aoSelecionar={onSelecionar} />
+        </Canvas>
+      </LimiteDaSala>
+
+      <div className="pointer-events-none absolute inset-0 z-20">
+        {advogados.map((advogado) => {
+          const nome = advogado.nome_completo.split(/\s+/)[0];
+          const expandido = expandidos.includes(advogado.id);
+          const urgente = advogado.vencidos > 0;
+          return <button
+            key={advogado.id}
+            type="button"
+            ref={(elemento) => { if (elemento) refsCartoes.current.set(advogado.id, elemento); else refsCartoes.current.delete(advogado.id); }}
+            data-testid={`sala-card-${advogado.id}`}
+            onClick={() => setExpandidos((atual) => atual.includes(advogado.id) ? atual.filter((id) => id !== advogado.id) : [...atual, advogado.id])}
+            style={{ left: "50%", top: "50%", display: "none" }}
+            className={`sala-marcador pointer-events-auto absolute -translate-x-1/2 -translate-y-full ${urgente ? "urgente" : ""} ${selecionadoId === advogado.id ? "ring-2 ring-gold-400" : ""}`}
+          >
+            <strong className="block">{nome}</strong>
+            <span className="block">{expandido
+              ? `${advogado.em_aberto} abertos · ${advogado.entregues_semana} entregues · ${advogado.vencidos} vencidos`
+              : urgente ? `${advogado.vencidos} vencido${advogado.vencidos > 1 ? "s" : ""}` : `${advogado.em_aberto} em aberto`}</span>
+          </button>;
+        })}
+      </div>
+
+      <div ref={refTooltip} className="pointer-events-none absolute z-30 hidden rounded-[5px] bg-[#172c43] px-3.5 py-2 text-xs text-white shadow" />
     </div>
-    {suportaWebGL ? <LimiteDaSala onFalha={onFalha}>
-      <Canvas orthographic shadows dpr={[1, 1.75]} gl={ATRIBUTOS_WEBGL} camera={{ zoom: 46, position: [24, 16, 26], near: 0.1, far: 400 }}>
-        <Iluminacao />
-        <Predio andares={andares} andaresVisiveis={andar} advogados={advogados} selecionadoId={selecionadoId} onSelecionar={onSelecionar} onTooltip={atualizarTooltip} />
-        <CartoesProjetados pontos={pontos} refsCartoes={refsCartoes} controles={controles} andares={andares} andaresVisiveis={andar} zoomEfetivo={zoomEfetivo} />
-      </Canvas>
-    </LimiteDaSala> : <AvisoSem3D onFalha={onFalha} />}
-    <div className="pointer-events-none absolute inset-0 z-20">
-      {suportaWebGL ? pontos.map(({ advogado }) => <button key={advogado.id} ref={(elemento) => { if (elemento) refsCartoes.current.set(advogado.id, elemento); else refsCartoes.current.delete(advogado.id); }} type="button" data-testid={`sala-card-${advogado.id}`} onClick={() => onSelecionar(advogado)} onPointerDown={(evento) => evento.stopPropagation()} className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-md border px-3 py-2 text-left shadow-md transition ${selecionadoId === advogado.id ? "border-gold-500 bg-navy-900 text-white ring-2 ring-gold-400" : "border-white/70 bg-white/90 text-navy-950"}`} style={{ left: "50%", top: "50%" }}>
-        <strong className="block max-w-40 truncate text-xs">{advogado.nome_completo.split(/\s+/)[0]}</strong>
-        <span className={`block text-[10px] ${advogado.vencidos > 0 ? "text-danger" : "text-muted-foreground"}`}>{advogado.vencidos > 0 ? `${advogado.vencidos} vencidos` : `${advogado.em_aberto} em aberto`}</span>
-      </button>) : null}
-    </div>
-    {tooltip ? <div className="pointer-events-none absolute z-30 rounded-sm bg-navy-950 px-2 py-1 text-[10px] text-white shadow" style={{ left: tooltip.x, top: tooltip.y }}>{tooltip.texto}</div> : null}
   </div>;
 }
 
