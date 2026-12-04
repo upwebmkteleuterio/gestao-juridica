@@ -22,14 +22,49 @@ const ESPACO_MESA = 4.5; // Espaçamento entre as cinco estações.
 const LARGURA_SALA = 24; // Piso dimensionado para cinco mesas com folga lateral.
 const CAMERA_INICIAL = { azimute: 0.32, elevacao: 0.34, zoom: 1 };
 
-/* Mesmos atributos no teste de suporte e na cena real: pedir
-   "high-performance" com antialias falha em máquinas sem aceleração de
-   hardware. A nitidez das bordas vem do dpr (até 2x), não do antialias. */
-const ATRIBUTOS_WEBGL: WebGLContextAttributes = {
-  antialias: false,
-  alpha: true,
-  powerPreference: "default",
-};
+type DetalheFigura = "alta" | "normal";
+
+interface NivelQualidade {
+  antialias: boolean;
+  dpr: [number, number];
+  sombras: boolean;
+  detalhe: DetalheFigura;
+}
+
+/* Antialias reduz o serrilhado das figuras, estantes e caixilhos. Como pode
+   falhar em máquinas sem aceleração, a qualidade máxima é tentada primeiro e
+   reduzida automaticamente quando necessário. */
+const NIVEIS_QUALIDADE: NivelQualidade[] = [
+  { antialias: true, dpr: [1, 2], sombras: true, detalhe: "alta" },
+  { antialias: false, dpr: [1, 2], sombras: true, detalhe: "normal" },
+  { antialias: false, dpr: [1, 1], sombras: false, detalhe: "normal" },
+];
+
+function detectarNivelInicial(): number {
+  let gl: WebGL2RenderingContext | WebGLRenderingContext | null = null;
+  let nivel = NIVEIS_QUALIDADE.length - 1;
+  try {
+    const canvas = document.createElement("canvas");
+    gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+    if (gl) {
+      const extensao = gl.getExtension("WEBGL_debug_renderer_info");
+      const renderizador = extensao
+        ? gl.getParameter(extensao.UNMASKED_RENDERER_WEBGL)
+        : gl.getParameter(gl.RENDERER);
+      const semAceleracao = /swiftshader|llvmpipe|software|basic render|microsoft basic/i.test(String(renderizador));
+      nivel = semAceleracao ? NIVEIS_QUALIDADE.length - 1 : 0;
+    }
+  } catch {
+    nivel = NIVEIS_QUALIDADE.length - 1;
+  }
+
+  try {
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch {
+    /* Devolver o contexto de teste é higiene — não muda a escolha do nível. */
+  }
+  return nivel;
+}
 
 interface Sala3DProps {
   advogados: AdvogadoDaSala[];
@@ -76,6 +111,10 @@ class LimiteDaSala extends Component<{ children: ReactNode; onFalha: () => void 
     return { falhou: true };
   }
 
+  componentDidCatch() {
+    this.props.onFalha();
+  }
+
   render() {
     if (this.state.falhou) return <AvisoSem3D onFalha={this.props.onFalha} />;
     return this.props.children;
@@ -114,11 +153,13 @@ function textoEmCanvas(texto: string, largura: number, altura: number, fonte: st
   return textura;
 }
 
-function construirSala(advogados: AdvogadoDaSala[]): CenaConstruida {
+function construirSala(advogados: AdvogadoDaSala[], detalhe: DetalheFigura): CenaConstruida {
   const raiz = new THREE.Group();
   const alvos: THREE.Object3D[] = [];
   const pessoas: PontoPessoa[] = [];
   const andares: THREE.Group[] = [];
+  const segmentosFigura = detalhe === "alta" ? [32, 20] : [18, 12];
+  const segmentosMecha = detalhe === "alta" ? [24, 16] : [14, 10];
 
   const materiais = new Map<number, THREE.MeshStandardMaterial>();
   const tinta = (cor: number) => {
@@ -207,11 +248,11 @@ function construirSala(advogados: AdvogadoDaSala[]): CenaConstruida {
       caixa(p, 0, 1.22, 0.59, 0.12, 0.3, 0.1, MARINHO);
       caixa(p, 0, 0.7, -0.72, 0.7, 0.15, 0.65, BRANCO);
       objeto(p, new THREE.CylinderGeometry(0.35, 0.29, 0.66, 6), tinta(feminino ? 0xb8a37e : MARINHO), 0, 1.23, -0.68);
-      objeto(p, new THREE.SphereGeometry(0.34, 18, 12), tinta(0xf1e8da), 0, 1.88, -0.66);
-      objeto(p, new THREE.SphereGeometry(0.35, 18, 12), tinta(0x544d48), 0, 2.04, -0.7).scale.y = 0.63;
+      objeto(p, new THREE.SphereGeometry(0.34, ...segmentosFigura), tinta(0xf1e8da), 0, 1.88, -0.66);
+      objeto(p, new THREE.SphereGeometry(0.35, ...segmentosFigura), tinta(0x544d48), 0, 2.04, -0.7).scale.y = 0.63;
       if (feminino) {
         const mecha = (x: number, y: number, z: number, largura: number, altura: number, profundidade: number) => {
-          const m = objeto(p, new THREE.SphereGeometry(1, 14, 10), tinta(0x544d48), x, y, z);
+          const m = objeto(p, new THREE.SphereGeometry(1, ...segmentosMecha), tinta(0x544d48), x, y, z);
           m.scale.set(largura, altura, profundidade);
           return m;
         };
@@ -290,9 +331,11 @@ function construirSala(advogados: AdvogadoDaSala[]): CenaConstruida {
 
 /* ---------------------------------- cena ---------------------------------- */
 
-function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refTooltip, aoSelecionar }: {
+function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refTooltip, aoSelecionar, sombras, detalhe }: {
   advogados: AdvogadoDaSala[];
   filtro: string;
+  sombras: boolean;
+  detalhe: DetalheFigura;
   controles: React.MutableRefObject<Controles>;
   /** Deixa o botão "Restaurar câmera" redesenhar a cena. */
   refDesenhar: React.MutableRefObject<(() => void) | null>;
@@ -301,7 +344,7 @@ function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refToolt
   aoSelecionar: (advogado: AdvogadoDaSala) => void;
 }) {
   const { scene, camera, gl, invalidate } = useThree();
-  const sala = useMemo(() => construirSala(advogados), [advogados]);
+  const sala = useMemo(() => construirSala(advogados, detalhe), [advogados, detalhe]);
   const gesto = useRef<{ x: number; y: number; a: number; h: number; movido: boolean } | null>(null);
   const raio = useRef(new THREE.Raycaster());
   const filtroAtual = useRef(filtro);
@@ -311,13 +354,13 @@ function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refToolt
   useEffect(() => {
     scene.add(sala.raiz);
     gl.setClearColor(FUNDO);
-    gl.shadowMap.enabled = true;
+    gl.shadowMap.enabled = sombras;
     gl.shadowMap.type = THREE.PCFSoftShadowMap;
     return () => {
       scene.remove(sala.raiz);
       descartar(sala.raiz);
     };
-  }, [scene, gl, sala]);
+  }, [scene, gl, sala, sombras]);
 
   useEffect(() => {
     filtroAtual.current = filtro;
@@ -489,6 +532,19 @@ export default function Sala3D({ advogados, selecionadoId, onSelecionar, ordem, 
   const refDesenhar = useRef<(() => void) | null>(null);
   const refsCartoes = useRef(new Map<string, HTMLButtonElement>());
   const refTooltip = useRef<HTMLDivElement>(null);
+  const [nivel, setNivel] = useState(detectarNivelInicial);
+  const [sem3D, setSem3D] = useState(false);
+  const qualidade = NIVEIS_QUALIDADE[nivel];
+  /* Objeto estável entre renders: um novo a cada render faria o R3F reconfigurar o renderizador. */
+  const atributosGl = useMemo(
+    () => ({ antialias: qualidade.antialias, alpha: true, powerPreference: "default" as const }),
+    [qualidade.antialias],
+  );
+
+  const tentarProximoNivel = () => {
+    if (nivel < NIVEIS_QUALIDADE.length - 1) setNivel(nivel + 1);
+    else setSem3D(true);
+  };
 
   useEffect(() => {
     if (filtro !== "todos" && Number(filtro) >= qtdAndares) setFiltro("todos");
@@ -523,11 +579,13 @@ export default function Sala3D({ advogados, selecionadoId, onSelecionar, ordem, 
     </div>
 
     <div data-testid="sala-canvas" role="img" aria-label="Sala do escritório em 3D com a carga de cada advogado" className="relative h-[620px] overflow-hidden rounded-md border border-border bg-[#f3f2ef]">
-      <LimiteDaSala onFalha={onFalha}>
-        <Canvas frameloop="demand" orthographic shadows dpr={[1, 2]} gl={ATRIBUTOS_WEBGL} camera={{ position: [8, 11, 24], zoom: 1, near: 0.1, far: 150 }}>
-          <Cena advogados={advogados} filtro={filtro} controles={controles} refDesenhar={refDesenhar} refsCartoes={refsCartoes} refTooltip={refTooltip} aoSelecionar={onSelecionar} />
-        </Canvas>
-      </LimiteDaSala>
+      {sem3D
+        ? <AvisoSem3D onFalha={onFalha} />
+        : <LimiteDaSala key={nivel} onFalha={tentarProximoNivel}>
+            <Canvas frameloop="demand" orthographic shadows={qualidade.sombras} dpr={qualidade.dpr} gl={atributosGl} camera={{ position: [8, 11, 24], zoom: 1, near: 0.1, far: 150 }}>
+              <Cena advogados={advogados} filtro={filtro} controles={controles} refDesenhar={refDesenhar} refsCartoes={refsCartoes} refTooltip={refTooltip} aoSelecionar={onSelecionar} sombras={qualidade.sombras} detalhe={qualidade.detalhe} />
+            </Canvas>
+          </LimiteDaSala>}
 
       <div className="pointer-events-none absolute inset-0 z-20">
         {advogados.map((advogado) => {
