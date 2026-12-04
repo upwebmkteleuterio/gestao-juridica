@@ -108,7 +108,7 @@ export default function MeuEscritorio() {
       </div>
     </Panel>
 
-    {sala.isLoading && !dados ? <div className="space-y-5"><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-28" />)}</div><Skeleton className="h-[620px]" /></div> : sala.isError && !dados ? <Panel><ErrorState titulo="Não foi possível carregar a sala" descricao="Verifique a conexão e tente novamente." onRetry={() => void sala.refetch()} /></Panel> : dados ? <>
+    {sala.isLoading && !dados ? <div className="space-y-5"><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-28" />)}</div><Skeleton className="h-[770px]" /></div> : sala.isError && !dados ? <Panel><ErrorState titulo="Não foi possível carregar a sala" descricao="Verifique a conexão e tente novamente." onRetry={() => void sala.refetch()} /></Panel> : dados ? <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard titulo="Em aberto" valor={dados.totais.em_aberto} />
         <KpiCard titulo="Vencidos" valor={dados.totais.vencidos} tom={dados.totais.vencidos > 0 ? "urgent" : "default"} />
@@ -124,7 +124,9 @@ export default function MeuEscritorio() {
             <span className="flex items-center gap-2"><i className="inline-block h-3 w-3 rounded-[3px] bg-[#9d98b4]" aria-hidden="true" />Semana anterior</span>
             <small className="basis-full text-[10px]">Arraste para girar · Role para aproximar · Clique em uma pessoa para ver o resumo da semana</small>
           </div>
-          <Suspense fallback={<Skeleton className="h-[620px]" />}><Sala3D advogados={ordenados} selecionadoId={resumo?.advogadoId ?? selecionadoId} onSelecionar={(advogado) => setResumo({ advogadoId: advogado.id })} ordem={ordem} onOrdemChange={setOrdem} onFalha={() => setVisao("lista")} /></Suspense>
+          <Suspense fallback={<Skeleton className="h-[770px]" />}><Sala3D advogados={ordenados} selecionadoId={resumo?.advogadoId ?? selecionadoId} onSelecionar={(advogado) => setResumo({ advogadoId: advogado.id })} ordem={ordem} onOrdemChange={setOrdem} onFalha={() => setVisao("lista")} /></Suspense>
+          {/* Folga no fim da sala: deixa rolar até o retângulo 3D quase no topo da tela. */}
+          <div aria-hidden="true" className="h-[55vh]" />
         </> : <Panel><TableWrap><Table><TableHead><TableRow><TableHeaderCell>Advogado</TableHeaderCell><TableHeaderCell>Em aberto</TableHeaderCell><TableHeaderCell>Vencidos</TableHeaderCell><TableHeaderCell>Entregues na semana</TableHeaderCell><TableHeaderCell>Semana anterior</TableHeaderCell><TableHeaderCell>Variação</TableHeaderCell><TableHeaderCell>Iniciais em aberto</TableHeaderCell></TableRow></TableHead><TableBody>{ordenados.map((advogado) => <TableRow key={advogado.id} data-testid={`sala-linha-${advogado.id}`} onClick={() => setSelecionadoId(advogado.id)} onKeyDown={(evento) => { if (evento.key === "Enter" || evento.key === " ") { evento.preventDefault(); setSelecionadoId(advogado.id); } }} tabIndex={0} className="cursor-pointer">{conteudoTabela(advogado)}</TableRow>)}</TableBody></Table></TableWrap></Panel>}
       </>}
     </> : null}

@@ -606,7 +606,7 @@ export default function Sala3D({ advogados, selecionadoId, onSelecionar, ordem, 
       </div>
     </div>
 
-    <div data-testid="sala-canvas" role="img" aria-label="Sala do escritório em 3D com a carga de cada advogado" className="relative h-[620px] overflow-hidden rounded-md border border-border bg-[#f3f2ef]">
+    <div data-testid="sala-canvas" role="img" aria-label="Sala do escritório em 3D com a carga de cada advogado" className="relative h-[770px] overflow-hidden rounded-md border border-border bg-[#f3f2ef]">
       {sem3D
         ? <AvisoSem3D onFalha={onFalha} />
         : <LimiteDaSala key={nivel} onFalha={tentarProximoNivel}>
