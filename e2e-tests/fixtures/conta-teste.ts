@@ -215,6 +215,8 @@ export async function criarTarefaTeste(input: {
   etapa?: "fila" | "redacao" | "revisao" | "pronto_protocolo" | "concluido";
   tipoPeca?: string;
   intimacaoId?: string | null;
+  /** Tarefa já arquivada (saiu do quadro sem perder o histórico). */
+  arquivado?: boolean;
 }): Promise<string> {
   const supabase = clienteAdmin();
   const { data, error } = await comTimeout(
@@ -227,6 +229,7 @@ export async function criarTarefaTeste(input: {
         numero_processo: input.numero.replace(/\D/g, ""),
         tipo_peca: input.tipoPeca ?? "Verificar andamento do processo",
         etapa_kanban: input.etapa ?? "fila",
+        arquivado_em: input.arquivado ? new Date().toISOString() : null,
       })
       .select("id")
       .single(),

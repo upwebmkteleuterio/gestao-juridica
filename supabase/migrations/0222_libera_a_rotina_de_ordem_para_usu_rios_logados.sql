@@ -1,0 +1,1 @@
+grant execute on function public.reordenar_iniciais(uuid[]) to authenticated, service_role

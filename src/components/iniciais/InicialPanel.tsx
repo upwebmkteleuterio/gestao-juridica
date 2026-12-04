@@ -3,12 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Alert, Button, FormField, Input, ListaAnexos, Select, SlidePanel, Textarea } from "@/components/kit";
 import { useAdvogadosVisiveis, useAnexos, useAtualizarInicial, useCriarInicial, useInicial, useUsuarioAtual } from "@/hooks";
-import { OPCOES_TIPO_INICIAL, ROTULOS_STATUS_INICIAL } from "@/lib/iniciais";
+import { CORES_INICIAL, OPCOES_TIPO_INICIAL, ROTULOS_STATUS_INICIAL, TONS_COR_INICIAL } from "@/lib/iniciais";
 import { TIPOS_NUMERACAO } from "@/lib/numeracao";
 import type { InicialInput, StatusInicial, TipoNumeracao } from "@/types";
 
 const MENSAGEM_PROTOCOLO = "Anexe o protocolo antes de marcar a inicial como protocolada.";
-const VAZIO: InicialInput = { cliente: "", tipo: "inicial", tipo_outro: "", assunto: "", responsavel_id: "", numero_processo: "", tipo_numeracao: "cnj", data_fatal: "", observacoes: "" };
+const VAZIO: InicialInput = { cliente: "", tipo: "inicial", tipo_outro: "", assunto: "", responsavel_id: "", numero_processo: "", tipo_numeracao: "cnj", data_fatal: "", observacoes: "", cor: null };
 
 export function InicialPanel({ inicialId, criarAberto, onClose }: { inicialId: string | null; criarAberto: boolean; onClose: () => void }) {
   const navigate = useNavigate();
@@ -33,7 +33,7 @@ export function InicialPanel({ inicialId, criarAberto, onClose }: { inicialId: s
   useEffect(() => {
     setErro("");
     if (inicial) {
-      setForm({ cliente: inicial.cliente, tipo: inicial.tipo, tipo_outro: inicial.tipo_outro ?? "", assunto: inicial.assunto ?? "", responsavel_id: inicial.responsavel_id, numero_processo: inicial.numero_processo ?? "", tipo_numeracao: inicial.tipo_numeracao, data_fatal: inicial.data_fatal ?? "", observacoes: inicial.observacoes ?? "" });
+      setForm({ cliente: inicial.cliente, tipo: inicial.tipo, tipo_outro: inicial.tipo_outro ?? "", assunto: inicial.assunto ?? "", responsavel_id: inicial.responsavel_id, numero_processo: inicial.numero_processo ?? "", tipo_numeracao: inicial.tipo_numeracao, data_fatal: inicial.data_fatal ?? "", observacoes: inicial.observacoes ?? "", cor: inicial.cor });
       setStatus(inicial.status);
     } else if (criarAberto) {
       setForm({ ...VAZIO, responsavel_id: usuario?.perfil === "advogado" ? usuario.id : "" });
@@ -80,6 +80,12 @@ export function InicialPanel({ inicialId, criarAberto, onClose }: { inicialId: s
       <FormField label="Número do processo" htmlFor="inicial-numero"><Input id="inicial-numero" value={form.numero_processo ?? ""} onChange={(e) => campo("numero_processo", e.target.value)} /></FormField>
       {form.numero_processo?.trim() ? <FormField label="Tipo de numeração" htmlFor="inicial-numeracao"><Select id="inicial-numeracao" value={form.tipo_numeracao} onChange={(e) => campo("tipo_numeracao", e.target.value as TipoNumeracao)}>{TIPOS_NUMERACAO.map((item) => <option key={item.valor} value={item.valor}>{item.rotulo}</option>)}</Select></FormField> : null}
       <FormField label="Prazo fatal" htmlFor="inicial-prazo"><Input id="inicial-prazo" type="date" value={form.data_fatal ?? ""} onChange={(e) => campo("data_fatal", e.target.value)} /></FormField>
+      <FormField label="Cor da inicial" hint="A cor aparece na lista, sem substituir o prazo.">
+        <div className="flex flex-wrap items-center gap-2">
+          {TONS_COR_INICIAL.map((tom) => <button key={tom} type="button" aria-label={`Cor ${tom}`} aria-pressed={form.cor === tom} onClick={() => campo("cor", form.cor === tom ? null : tom)} className={`h-7 w-7 rounded-full border-2 ${CORES_INICIAL[tom]} ${form.cor === tom ? "border-foreground ring-2 ring-info ring-offset-2" : "border-transparent"}`} />)}
+          <Button type="button" variant="ghost" size="sm" onClick={() => campo("cor", null)}>Limpar cor</Button>
+        </div>
+      </FormField>
       <FormField label="Observações" htmlFor="inicial-observacoes"><Textarea id="inicial-observacoes" value={form.observacoes ?? ""} onChange={(e) => campo("observacoes", e.target.value)} /></FormField>
       {inicialId && inicial ? <>
         <FormField label="Status" htmlFor="inicial-status"><Select id="inicial-status" value={status} onChange={(e) => { setStatus(e.target.value as StatusInicial); setErro(""); }}>{(Object.entries(ROTULOS_STATUS_INICIAL) as [StatusInicial, string][]).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}</Select></FormField>

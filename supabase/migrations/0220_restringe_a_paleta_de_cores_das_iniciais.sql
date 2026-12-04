@@ -1,0 +1,1 @@
+alter table public.iniciais add constraint iniciais_cor_check check (cor is null or cor in ('vermelho', 'laranja', 'amarelo', 'verde', 'azul', 'roxo'))

@@ -1,0 +1,1 @@
+revoke all on function public.reordenar_iniciais(uuid[]) from public, anon

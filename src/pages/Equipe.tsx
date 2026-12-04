@@ -119,12 +119,25 @@ export default function Equipe() {
       } catch {
         toast.warning("Devolução concluída, mas não foi possível registrar o histórico.");
       }
+      const publicacoesMantidas = resultado.mantidas === 1
+        ? "1 publicação permanece com o advogado por já estar protocolada."
+        : resultado.mantidas > 1
+          ? `${resultado.mantidas} publicações permanecem com o advogado por já estarem protocoladas.`
+          : "";
+      const tarefasArquivadas = resultado.tarefas_arquivadas === 1
+        ? "1 tarefa em andamento foi arquivada e pode ser restaurada em Arquivados."
+        : resultado.tarefas_arquivadas > 1
+          ? `${resultado.tarefas_arquivadas} tarefas em andamento foram arquivadas e podem ser restauradas em Arquivados.`
+          : "";
       if (resultado.devolvidas > 0) {
-        toast.success(`${resultado.devolvidas} publicações devolvidas à triagem.${resultado.mantidas > 0 ? ` ${resultado.mantidas} continuam com o advogado porque o trabalho já começou.` : ""}`);
+        const publicacoesDevolvidas = resultado.devolvidas === 1
+          ? "1 publicação devolvida à triagem."
+          : `${resultado.devolvidas} publicações devolvidas à triagem.`;
+        toast.success(`${publicacoesDevolvidas}${tarefasArquivadas ? ` ${tarefasArquivadas}` : ""}${publicacoesMantidas ? ` ${publicacoesMantidas}` : ""}`);
       } else if (resultado.mantidas > 0) {
-        toast.warning("Nenhuma publicação pôde voltar: o trabalho já começou em todas elas.");
+        toast.warning(`Nada pôde voltar à triagem: ${publicacoesMantidas}${tarefasArquivadas ? ` ${tarefasArquivadas}` : ""}`);
       } else {
-        toast.info("Este profissional não tem publicações distribuídas em fila.");
+        toast.info(`Este profissional não tem publicações distribuídas em fila.${tarefasArquivadas ? ` ${tarefasArquivadas}` : ""}`);
       }
       setDevolverSelecionado(null);
     } catch (erro) {
@@ -209,7 +222,7 @@ export default function Equipe() {
         onClose={() => setDevolverSelecionado(null)}
         onConfirm={() => void confirmarDevolucao()}
         titulo="Devolver as intimações ao painel de gestor?"
-        descricao="As publicações distribuídas a este profissional voltam para a triagem sem responsável e as tarefas ainda não iniciadas saem da esteira. O que já saiu da fila (redação, revisão, protocolo ou concluído) permanece com o advogado. A análise da IA e a data sugerida não são alteradas."
+        descricao="As publicações voltam para a triagem sem responsável. As tarefas ainda não iniciadas saem da esteira; as tarefas já iniciadas (redação, revisão ou pronto para protocolo) saem do quadro e ficam guardadas na aba Arquivados, de onde podem ser restauradas. O que já está protocolado permanece com o advogado. A análise da IA e a data sugerida não são alteradas."
         textoConfirmar="Devolver ao painel"
         variante="danger"
         carregando={devolver.isPending}

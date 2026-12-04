@@ -1,5 +1,6 @@
 import type { TipoContagemPrazo } from "@/lib/prazos";
 import type {
+  CorCaixinha,
   DateOnly,
   EtapaKanban,
   ID,
@@ -20,7 +21,7 @@ export interface TarefaPrazo {
   numero_processo: string;
   tipo_numeracao: TipoNumeracao;
   cliente: string | null;
-  cor: "vermelho" | "laranja" | "amarelo" | "verde" | "azul" | "roxo" | null;
+  cor: CorCaixinha | null;
   partes_resumo: string;
   tipo_peca: string;
   data_fatal: DateOnly | null;

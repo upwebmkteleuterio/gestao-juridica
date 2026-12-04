@@ -6,6 +6,8 @@ import {
   criarTarefaTeste,
   entrar,
   gerarNumeroCnj,
+  limparMarcoZero,
+  mascararCnj,
   removerContaTeste,
   removerIntimacao,
   type ContaTeste,
@@ -19,6 +21,9 @@ let conta: ContaTeste;
 let membro: MembroTeste;
 let numero: string;
 let intimacaoId: string;
+let segundaIntimacaoId: string | null = null;
+let segundoNumero = "";
+let marcoZeroLimpo = false;
 
 test.beforeEach(async ({ page }) => {
   conta = await criarAdminTeste();
@@ -41,8 +46,13 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async () => {
   await removerIntimacao(intimacaoId);
+  if (segundaIntimacaoId) await removerIntimacao(segundaIntimacaoId);
+  if (marcoZeroLimpo) await limparMarcoZero();
   await removerContaTeste(membro);
   await removerContaTeste(conta);
+  segundaIntimacaoId = null;
+  segundoNumero = "";
+  marcoZeroLimpo = false;
 });
 
 test("a equipe mostra Gabriel e permite devolver a carga de um advogado", async ({
@@ -69,6 +79,81 @@ test("a equipe mostra Gabriel e permite devolver a carga de um advogado", async 
   await confirmacao.getByRole("button", { name: "Devolver ao painel" }).click();
 
   await expect(
-    page.getByText(/publicações devolvidas à triagem/),
+    page.getByText(/publica(ção|ções) devolvida(s)?/),
   ).toBeVisible();
+});
+
+test("devolver arquiva trabalho iniciado e permite redistribuir a publicação", async ({
+  page,
+}) => {
+  segundoNumero = gerarNumeroCnj();
+  segundaIntimacaoId = await criarIntimacaoTeste({
+    numero: segundoNumero,
+    advogadoId: membro.id,
+    status: "fila",
+    observacoes: "Aguardando protocolo",
+  });
+  await criarTarefaTeste({
+    numero: segundoNumero,
+    advogadoId: membro.id,
+    etapa: "redacao",
+    tipoPeca: "Peça em andamento E2E",
+    intimacaoId: segundaIntimacaoId,
+  });
+
+  await page.goto("/equipe");
+  await page
+    .getByTestId(`equipe-advogado-${membro.id}`)
+    .getByRole("button", { name: "Devolver 2 ao painel" })
+    .click();
+
+  const confirmacao = page.getByRole("dialog", {
+    name: "Devolver as intimações ao painel de gestor?",
+  });
+  await expect(confirmacao).toBeVisible();
+  await confirmacao.getByRole("button", { name: "Devolver ao painel" }).click();
+  await expect(
+    page.getByText(/publicações devolvidas à triagem.*tarefa em andamento foi arquivada/),
+  ).toBeVisible();
+
+  // A carga do advogado precisa zerar: o trabalho arquivado não conta em aberto.
+  await expect(
+    page
+      .getByTestId(`equipe-advogado-${membro.id}`)
+      .getByRole("button", { name: /Devolver .* ao painel/ }),
+  ).toHaveCount(0);
+
+  await page.goto("/esteira");
+  await expect(
+    page.getByRole("button", { name: /Abrir tarefa Peça em andamento E2E/ }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Arquivados" }).click();
+  const tarefaArquivada = page.locator("li").filter({ hasText: "Peça em andamento E2E" });
+  await expect(tarefaArquivada.getByText("Peça em andamento E2E", { exact: true })).toBeVisible();
+  await expect(tarefaArquivada.getByRole("button", { name: "Restaurar" })).toBeVisible();
+
+  // A publicação devolvida continua disponível na triagem para uma nova distribuição.
+  await limparMarcoZero();
+  marcoZeroLimpo = true;
+  await page.goto("/painel");
+  await page.locator("#filtro-busca").fill(segundoNumero);
+  const tabela = page.getByRole("table", {
+    name: "Intimações capturadas do DJEN",
+  });
+  await tabela.getByLabel(`Selecionar ${mascararCnj(segundoNumero)}`).check();
+  await page.getByRole("button", { name: /Distribuir selecionadas/ }).click();
+
+  const modalDistribuicao = page.getByRole("dialog", {
+    name: "Distribuição automática de intimações",
+  });
+  await expect(modalDistribuicao).toBeVisible();
+  await modalDistribuicao
+    .getByRole("button", { name: "Confirmar distribuição" })
+    .click();
+  await expect(modalDistribuicao).toBeHidden();
+
+  await page.goto("/esteira");
+  await expect(
+    page.locator("div[data-card]").filter({ hasText: mascararCnj(segundoNumero) }),
+  ).toHaveCount(1);
 });

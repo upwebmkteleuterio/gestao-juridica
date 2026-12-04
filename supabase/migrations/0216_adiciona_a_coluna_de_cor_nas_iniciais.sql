@@ -1,0 +1,1 @@
+alter table public.iniciais add column cor text

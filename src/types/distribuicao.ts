@@ -29,6 +29,7 @@ export interface ResultadoDevolucao {
   advogado_id: ID;
   devolvidas: number;
   tarefas_removidas: number;
+  tarefas_arquivadas: number;
   mantidas: number;
   intimacao_ids: ID[];
   devolvido_em: ISODate;

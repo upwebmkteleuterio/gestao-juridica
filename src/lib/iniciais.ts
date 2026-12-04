@@ -1,4 +1,15 @@
-import type { StatusInicial, TipoInicial } from "@/types";
+import type { CorCaixinha, StatusInicial, TipoInicial } from "@/types";
+
+export const CORES_INICIAL: Record<CorCaixinha, string> = {
+  vermelho: "bg-red-500",
+  laranja: "bg-orange-500",
+  amarelo: "bg-yellow-400",
+  verde: "bg-green-500",
+  azul: "bg-blue-500",
+  roxo: "bg-purple-500",
+};
+
+export const TONS_COR_INICIAL: CorCaixinha[] = ["vermelho", "laranja", "amarelo", "verde", "azul", "roxo"];
 
 export const ROTULOS_TIPO_INICIAL: Record<TipoInicial, string> = {
   inicial: "Petição inicial",

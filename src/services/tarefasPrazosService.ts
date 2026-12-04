@@ -165,7 +165,7 @@ export const tarefasPrazosService = {
   },
 
   async listarPorAdvogado(advogado_id: ID): Promise<TarefaPrazo[]> {
-    const { data, error } = await supabase.from("tarefas_prazos").select(COLUNAS).eq("advogado_id", advogado_id);
+    const { data, error } = await supabase.from("tarefas_prazos").select(COLUNAS).eq("advogado_id", advogado_id).is("arquivado_em", null);
     if (error) throw new Error(mensagemDeErro(error));
     return ((data ?? []) as unknown as TarefaPrazo[]).map(normalizar);
   },
@@ -179,7 +179,7 @@ export const tarefasPrazosService = {
   },
 
   async cargaPorAdvogado(): Promise<Record<ID, number>> {
-    const { data, error } = await supabase.from("tarefas_prazos").select("advogado_id").neq("etapa_kanban", "concluido");
+    const { data, error } = await supabase.from("tarefas_prazos").select("advogado_id").neq("etapa_kanban", "concluido").is("arquivado_em", null);
     if (error) throw new Error(mensagemDeErro(error));
     return (data ?? []).reduce<Record<ID, number>>((carga, tarefa) => {
       carga[tarefa.advogado_id] = (carga[tarefa.advogado_id] ?? 0) + 1;
@@ -188,7 +188,7 @@ export const tarefasPrazosService = {
   },
 
   async listarCriticos(): Promise<TarefaPrazo[]> {
-    const { data, error } = await supabase.from("tarefas_prazos").select(COLUNAS).neq("etapa_kanban", "concluido");
+    const { data, error } = await supabase.from("tarefas_prazos").select(COLUNAS).neq("etapa_kanban", "concluido").is("arquivado_em", null);
     if (error) throw new Error(mensagemDeErro(error));
     return ((data ?? []) as unknown as TarefaPrazo[]).map(normalizar)
       .filter((tarefa) => slaDeDataFatal(tarefa.data_fatal).critico)
@@ -196,7 +196,7 @@ export const tarefasPrazosService = {
   },
 
   async contarAtivas(): Promise<number> {
-    const { count, error } = await supabase.from("tarefas_prazos").select("id", { count: "exact", head: true }).neq("etapa_kanban", "concluido");
+    const { count, error } = await supabase.from("tarefas_prazos").select("id", { count: "exact", head: true }).neq("etapa_kanban", "concluido").is("arquivado_em", null);
     if (error) throw new Error(mensagemDeErro(error));
     return count ?? 0;
   },
@@ -204,7 +204,7 @@ export const tarefasPrazosService = {
   async obterCapacidade(): Promise<CargaAdvogado[]> {
     const [advogados, tarefas] = await Promise.all([
       supabase.from("advogados").select("id, nome_completo").eq("oculto_da_equipe", false),
-      supabase.from("tarefas_prazos").select(COLUNAS).neq("etapa_kanban", "concluido"),
+      supabase.from("tarefas_prazos").select(COLUNAS).neq("etapa_kanban", "concluido").is("arquivado_em", null),
     ]);
     if (advogados.error) throw new Error(mensagemDeErro(advogados.error));
     if (tarefas.error) throw new Error(mensagemDeErro(tarefas.error));
@@ -225,7 +225,8 @@ export const tarefasPrazosService = {
     const todas = ((tarefas.data ?? []) as unknown as TarefaPrazo[]).map(normalizar);
     return (advogados.data ?? []).map((advogado) => {
       const proprias = todas.filter((tarefa) => tarefa.advogado_id === advogado.id);
-      const abertas = proprias.filter((tarefa) => tarefa.etapa_kanban !== "concluido");
+      /* Tarefa arquivada saiu do quadro: não conta como carga em aberto. */
+      const abertas = proprias.filter((tarefa) => tarefa.etapa_kanban !== "concluido" && !tarefa.arquivado_em);
       return {
         advogado_id: advogado.id,
         nome_completo: advogado.nome_completo,

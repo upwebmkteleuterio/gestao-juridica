@@ -15,9 +15,15 @@ export const iniciaisService = {
       const busca = consulta.busca.trim().replace(/[,%()\\*]/g, " ");
       query = query.or(`cliente.ilike.%${busca}%,numero_processo.ilike.%${busca}%`);
     }
-    const { data, error } = await query.order("data_fatal", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }).limit(consulta.limite ?? 100);
+    const { data, error } = await query.order("ordem_lista", { ascending: true, nullsFirst: false }).order("data_fatal", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }).limit(consulta.limite ?? 100);
     if (error) throw erroInicial(error);
     return (data ?? []) as Inicial[];
+  },
+
+  async reordenar(ids: ID[]): Promise<number> {
+    const { data, error } = await supabase.rpc("reordenar_iniciais", { p_ids: ids });
+    if (error) throw erroInicial(error);
+    return data as number;
   },
 
   async getById(id: ID): Promise<Inicial | null> {

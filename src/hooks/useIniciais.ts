@@ -40,3 +40,11 @@ export function useAtualizarInicial() {
     },
   });
 }
+
+export function useReordenarIniciais() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: ID[]) => iniciaisService.reordenar(ids),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: iniciaisKeys.listas }),
+  });
+}

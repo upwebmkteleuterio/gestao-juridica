@@ -2,6 +2,8 @@
 
 export type ID = string;
 
+export type CorCaixinha = "vermelho" | "laranja" | "amarelo" | "verde" | "azul" | "roxo";
+
 /** ISO 8601 (ex.: 2026-10-15T09:42:00-03:00). */
 export type ISODate = string;
 
