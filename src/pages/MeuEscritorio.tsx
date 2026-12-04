@@ -1,13 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { Badge, Button, EmptyState, ErrorState, FormField, KpiCard, PageHeading, Panel, SegmentedControl, Select, Skeleton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TableWrap } from "@/components/kit";
+import { Badge, Button, EmptyState, ErrorState, KpiCard, PageHeading, Panel, SegmentedControl, Skeleton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TableWrap } from "@/components/kit";
 import { PainelAdvogadoSala } from "@/components/meu-escritorio/PainelAdvogadoSala";
 import { ResumoProducaoModal } from "@/components/relatorios";
 import { useSalaAoVivo, useSalaEscritorio } from "@/hooks";
 import { obterSemana, proximaSemana, rotuloSemana, semanaAnterior } from "@/lib/semana";
 import { useUiStore } from "@/store";
-import type { AdvogadoDaSala, LinhaProducaoSemanal } from "@/types";
+import type { AdvogadoDaSala, LinhaProducaoSemanal, OrdemSala } from "@/types";
 import { useQueryClient } from "@tanstack/react-query";
 
 const Sala3D = lazy(() => import("@/components/meu-escritorio/Sala3D"));
@@ -20,7 +20,7 @@ function variacaoTexto(valor: number) {
 export default function MeuEscritorio() {
   const [semana, setSemana] = useState(() => obterSemana(new Date()));
   const [visao, setVisao] = useState<VisaoSala>("sala");
-  const [ordem, setOrdem] = useState<"az" | "za" | "maior" | "menor">("az");
+  const [ordem, setOrdem] = useState<OrdemSala>("az");
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
   const [resumo, setResumo] = useState<{ advogadoId: string } | null>(null);
   const [agora, setAgora] = useState(Date.now());
@@ -116,19 +116,7 @@ export default function MeuEscritorio() {
         <KpiCard titulo="Sem entrega na semana" valor={dados.totais.sem_entrega} tom={dados.totais.sem_entrega > 0 ? "urgent" : "default"} />
       </div>
       {dados.advogados.length === 0 ? <Panel><EmptyState titulo="Nenhum advogado para exibir" descricao="A equipe não tem advogados visíveis ou com carga e produção no período." /></Panel> : <>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <SegmentedControl valor={visao} opcoes={[{ valor: "sala", rotulo: "Sala 3D" }, { valor: "lista", rotulo: "Lista" }]} onChange={(valor) => setVisao(valor as VisaoSala)} ariaLabel="Visão do escritório" />
-          <div className="w-52">
-            <FormField label="Ordenar por" htmlFor="sala-ordem">
-              <Select id="sala-ordem" value={ordem} onChange={(evento) => setOrdem(evento.target.value as typeof ordem)}>
-                <option value="az">A-Z</option>
-                <option value="za">Z-A</option>
-                <option value="maior">Maior produtividade</option>
-                <option value="menor">Menor produtividade</option>
-              </Select>
-            </FormField>
-          </div>
-        </div>
+        <SegmentedControl valor={visao} opcoes={[{ valor: "sala", rotulo: "Sala 3D" }, { valor: "lista", rotulo: "Lista" }]} onChange={(valor) => setVisao(valor as VisaoSala)} ariaLabel="Visão do escritório" />
         {visao === "sala" ? <>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-muted-foreground" aria-label="Legenda das bandejas">
             <span className="flex items-center gap-2"><i className="inline-block h-3 w-3 rounded-[3px] bg-[#719ab6]" aria-hidden="true" />Em aberto</span>
@@ -136,7 +124,7 @@ export default function MeuEscritorio() {
             <span className="flex items-center gap-2"><i className="inline-block h-3 w-3 rounded-[3px] bg-[#9d98b4]" aria-hidden="true" />Semana anterior</span>
             <small className="basis-full text-[10px]">Arraste para girar · Role para aproximar · Clique em uma pessoa para ver o resumo da semana</small>
           </div>
-          <Suspense fallback={<Skeleton className="h-[620px]" />}><Sala3D advogados={ordenados} selecionadoId={resumo?.advogadoId ?? selecionadoId} onSelecionar={(advogado) => setResumo({ advogadoId: advogado.id })} onFalha={() => setVisao("lista")} /></Suspense>
+          <Suspense fallback={<Skeleton className="h-[620px]" />}><Sala3D advogados={ordenados} selecionadoId={resumo?.advogadoId ?? selecionadoId} onSelecionar={(advogado) => setResumo({ advogadoId: advogado.id })} ordem={ordem} onOrdemChange={setOrdem} onFalha={() => setVisao("lista")} /></Suspense>
         </> : <Panel><TableWrap><Table><TableHead><TableRow><TableHeaderCell>Advogado</TableHeaderCell><TableHeaderCell>Em aberto</TableHeaderCell><TableHeaderCell>Vencidos</TableHeaderCell><TableHeaderCell>Entregues na semana</TableHeaderCell><TableHeaderCell>Semana anterior</TableHeaderCell><TableHeaderCell>Variação</TableHeaderCell><TableHeaderCell>Iniciais em aberto</TableHeaderCell></TableRow></TableHead><TableBody>{ordenados.map((advogado) => <TableRow key={advogado.id} data-testid={`sala-linha-${advogado.id}`} onClick={() => setSelecionadoId(advogado.id)} onKeyDown={(evento) => { if (evento.key === "Enter" || evento.key === " ") { evento.preventDefault(); setSelecionadoId(advogado.id); } }} tabIndex={0} className="cursor-pointer">{conteudoTabela(advogado)}</TableRow>)}</TableBody></Table></TableWrap></Panel>}
       </>}
     </> : null}

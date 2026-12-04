@@ -1,5 +1,8 @@
 import type { SexoAdvogado } from "./advogado";
 
+/** Ordem de exibição dos advogados na sala e na lista do Meu escritório. */
+export type OrdemSala = "az" | "za" | "maior" | "menor";
+
 export interface AdvogadoDaSala {
   id: string;
   nome_completo: string;

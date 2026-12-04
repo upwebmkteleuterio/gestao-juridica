@@ -74,15 +74,22 @@ test("admin acompanha a carga da equipe e abre o painel pela sala e pela lista",
     });
   }
 
-  // `exact` evita casar também com o botão "Ver como lista" do aviso sem 3D.
+  /* A ordem é escolhida na barra da sala 3D, ao lado de "Andar", e vale também
+     para a lista: confira a primeira linha em A-Z, mude a ordem na sala e
+     volte para conferir a lista. `exact` evita casar com "Ver como lista". */
   await page
     .getByRole("button", { name: "Lista", exact: true })
     .click({ timeout: TEMPO_ACAO });
   const primeiraCelula = page.locator("tbody tr").first().getByRole("cell").first();
   const primeiraAZ = (await primeiraCelula.textContent()) ?? "";
+  await page
+    .getByRole("button", { name: "Sala 3D", exact: true })
+    .click({ timeout: TEMPO_ACAO });
   await page.locator("#sala-ordem").selectOption("za");
+  await page
+    .getByRole("button", { name: "Lista", exact: true })
+    .click({ timeout: TEMPO_ACAO });
   await expect(primeiraCelula).not.toHaveText(primeiraAZ);
-  await page.locator("#sala-ordem").selectOption("az");
 
   const linha = page.getByTestId(`sala-linha-${advogado.id}`);
   await expect(linha).toBeVisible();

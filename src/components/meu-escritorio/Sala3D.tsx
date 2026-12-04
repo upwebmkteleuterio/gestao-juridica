@@ -2,7 +2,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { Button, FormField, Select } from "@/components/kit";
-import type { AdvogadoDaSala } from "@/types";
+import type { AdvogadoDaSala, OrdemSala } from "@/types";
 
 /* ---------------------------------------------------------------------------
  * Cena transposta do protótipo aprovado (docs/referencias/sala-original.js).
@@ -35,6 +35,9 @@ interface Sala3DProps {
   advogados: AdvogadoDaSala[];
   selecionadoId: string | null;
   onSelecionar: (advogado: AdvogadoDaSala) => void;
+  /** Ordem de exibição dos advogados; a mesma escolha vale para a lista da página. */
+  ordem: OrdemSala;
+  onOrdemChange: (ordem: OrdemSala) => void;
   /** Chamado quando o navegador não consegue abrir a cena 3D. */
   onFalha: () => void;
 }
@@ -479,7 +482,7 @@ function Cena({ advogados, filtro, controles, refDesenhar, refsCartoes, refToolt
 
 /* --------------------------------- página --------------------------------- */
 
-export default function Sala3D({ advogados, selecionadoId, onSelecionar, onFalha }: Sala3DProps) {
+export default function Sala3D({ advogados, selecionadoId, onSelecionar, ordem, onOrdemChange, onFalha }: Sala3DProps) {
   const qtdAndares = Math.max(1, Math.ceil(advogados.length / MESAS_POR_ANDAR));
   const [filtro, setFiltro] = useState("todos");
   const controles = useRef<Controles>({ ...CAMERA_INICIAL });
@@ -496,13 +499,25 @@ export default function Sala3D({ advogados, selecionadoId, onSelecionar, onFalha
 
   return <div className="space-y-3">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div className="w-52">
-        <FormField label="Andar" htmlFor="sala-andar">
-          <Select id="sala-andar" value={filtro} onChange={(evento) => setFiltro(evento.target.value)}>
-            <option value="todos">Visão geral</option>
-            {Array.from({ length: qtdAndares }, (_, indice) => <option key={indice} value={String(indice)}>{rotuloAndar(indice)}</option>)}
-          </Select>
-        </FormField>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="w-52">
+          <FormField label="Andar" htmlFor="sala-andar">
+            <Select id="sala-andar" value={filtro} onChange={(evento) => setFiltro(evento.target.value)}>
+              <option value="todos">Visão geral</option>
+              {Array.from({ length: qtdAndares }, (_, indice) => <option key={indice} value={String(indice)}>{rotuloAndar(indice)}</option>)}
+            </Select>
+          </FormField>
+        </div>
+        <div className="w-52">
+          <FormField label="Ordenar por" htmlFor="sala-ordem">
+            <Select id="sala-ordem" value={ordem} onChange={(evento) => onOrdemChange(evento.target.value as OrdemSala)}>
+              <option value="az">A-Z</option>
+              <option value="za">Z-A</option>
+              <option value="maior">Maior produtividade</option>
+              <option value="menor">Menor produtividade</option>
+            </Select>
+          </FormField>
+        </div>
       </div>
       <Button variant="secondary" size="sm" onClick={() => { controles.current = { ...CAMERA_INICIAL }; refDesenhar.current?.(); }}>Restaurar câmera</Button>
     </div>
