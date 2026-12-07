@@ -1,0 +1,1 @@
+revoke execute on function public.resumo_produtividade_equipe(date) from public, anon

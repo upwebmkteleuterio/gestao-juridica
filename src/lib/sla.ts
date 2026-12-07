@@ -38,3 +38,8 @@ export function calcularSla(dias: number | null): SlaInfo {
 export function slaDeDataFatal(dataFatal?: string | null): SlaInfo {
   return calcularSla(diasAte(dataFatal));
 }
+
+/** Limite do crítico (< 48h), na mesma base UTC de diasAte. */
+export function dataLimiteCritico(referencia: Date = new Date()): string {
+  return new Date(referencia.getTime() + 2 * 86_400_000).toISOString().slice(0, 10);
+}

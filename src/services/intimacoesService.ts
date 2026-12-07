@@ -19,6 +19,7 @@ import type {
 } from "@/types";
 import { normalizarNumero } from "@/lib/numeracao";
 import { invocarFuncao, mensagemDeErro } from "./erros";
+import { buscarTodasAsLinhas } from "./paginacao";
 import { criarRepositorioSupabase } from "./repositorioSupabase";
 
 const COLUNAS_TABELA = "id, raw_id, numero_processo, tipo_numeracao, tribunal_sigla, orgao_julgador, data_disponibilizacao, tipo_documento, origem, observacoes, duplicado, repetida, acao_sugerida_ia, resumo_ia, prazo_extraido_texto, data_fatal_calculada, advogado_id, status_fluxo, distribuido_em, trecho_fundamentador, pendencias, status_analise, analisado_em, arquivado_em";
@@ -188,18 +189,20 @@ export const intimacoesService = {
   },
 
   async listarParaExportacao(consulta: ConsultaIntimacoes = {}): Promise<Intimacao[]> {
-    const { data, error } = await aplicarOrdenacao(consultaBase(consulta), consulta.ordenacao);
-    if (error) throw new Error(mensagemDeErro(error));
-    return ((data ?? []) as unknown as Intimacao[]).map(normalizar);
+    const dados = await buscarTodasAsLinhas<Intimacao>((inicio, fim) =>
+      aplicarOrdenacao(consultaBase(consulta), consulta.ordenacao).order("id").range(inicio, fim),
+    );
+    return dados.map(normalizar);
   },
 
   async listarPendentes(consulta: ConsultaIntimacoes = {}): Promise<Intimacao[]> {
-    const { data, error } = await aplicarOrdenacao(
-      consultaBase(consulta).eq("status_fluxo", "triagem").is("advogado_id", null),
-      { campo: "data_disponibilizacao", direcao: "asc" },
+    const dados = await buscarTodasAsLinhas<Intimacao>((inicio, fim) =>
+      aplicarOrdenacao(
+        consultaBase(consulta).eq("status_fluxo", "triagem").is("advogado_id", null),
+        { campo: "data_disponibilizacao", direcao: "asc" },
+      ).order("id").range(inicio, fim),
     );
-    if (error) throw new Error(mensagemDeErro(error));
-    return ((data ?? []) as unknown as Intimacao[]).map(normalizar);
+    return dados.map(normalizar);
   },
 
   async listarPendentesDistribuicao(): Promise<Intimacao[]> {
@@ -214,9 +217,10 @@ export const intimacoesService = {
   },
 
   async listarTribunais(): Promise<string[]> {
-    const { data, error } = await supabase.from("intimacoes").select("tribunal_sigla").not("tribunal_sigla", "is", null);
-    if (error) throw new Error(mensagemDeErro(error));
-    return [...new Set((data ?? []).map((linha) => linha.tribunal_sigla).filter((sigla): sigla is string => Boolean(sigla)))].sort((a, b) => a.localeCompare(b));
+    const linhas = await buscarTodasAsLinhas<{ tribunal_sigla: string | null }>((inicio, fim) =>
+      supabase.from("intimacoes").select("tribunal_sigla").not("tribunal_sigla", "is", null).order("id").range(inicio, fim),
+    );
+    return [...new Set(linhas.map((linha) => linha.tribunal_sigla).filter((sigla): sigla is string => Boolean(sigla)))].sort((a, b) => a.localeCompare(b));
   },
 
   /**

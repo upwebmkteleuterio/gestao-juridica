@@ -62,19 +62,17 @@ export interface AcessoAdvogado {
   banido_ate: ISODate | null;
 }
 
-/** Linha da materialized view `view_produtividade_equipe`. */
-export interface ProdutividadeEquipe {
+/** Linha retornada pelo RPC `resumo_produtividade_equipe`. */
+export interface ResumoProdutividadeEquipe {
   advogado_id: ID;
-  total_prazos: number;
-  concluidos_mes: number;
-  criticos_48h: number;
+  em_aberto: number;
+  concluidos: number;
+  criticos: number;
 }
 
-/**
- * `view_produtividade_equipe` unida a `advogados` — alimenta os cards do
- * Painel da Equipe (Tela 4). `total_prazos` conta apenas prazos em aberto.
- */
-export interface AdvogadoCarga extends ProdutividadeEquipe {
+/** Resumo de produtividade unido a `advogados` para os cards da Equipe. */
+export interface AdvogadoCarga {
+  advogado_id: ID;
   nome_completo: string;
   email_corporativo: string;
   oab_numero: string;
@@ -82,8 +80,9 @@ export interface AdvogadoCarga extends ProdutividadeEquipe {
   perfil: PerfilUsuario;
   ativo_distribuicao: boolean;
   oculto_da_equipe: boolean;
-  /** Cargo persistido na tabela de advogados. */
   cargo?: string;
-  /** Data de ingresso na banca, exibida no card do Painel da Equipe. */
   data_ingresso?: DateOnly;
+  total_prazos: number;
+  criticos_48h: number;
+  concluidos: number;
 }

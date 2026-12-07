@@ -200,7 +200,7 @@ export default function Equipe() {
                       <div className="grid grid-cols-3 divide-x divide-border border-y border-border py-3">
                         <div className="pr-2"><span className="block text-[9px] leading-tight text-muted-foreground">Prazos em aberto</span><strong className="mt-1 block text-lg font-semibold leading-tight">{advogado.total_prazos}</strong></div>
                         <div className="px-2"><span className="block text-[9px] leading-tight text-muted-foreground">Críticos &lt; 48h</span><strong className={`mt-1 block text-lg font-semibold leading-tight ${advogado.criticos_48h > 0 ? "text-danger" : ""}`}>{advogado.criticos_48h}</strong></div>
-                        <div className="pl-2"><span className="block text-[9px] leading-tight text-muted-foreground">Concluídos</span><strong className={`mt-1 block text-lg font-semibold leading-tight ${advogado.concluidos_mes > 0 ? "text-success" : ""}`}>{advogado.concluidos_mes}</strong></div>
+                        <div className="pl-2"><span className="block text-[9px] leading-tight text-muted-foreground">Concluídos</span><strong className={`mt-1 block text-lg font-semibold leading-tight ${advogado.concluidos > 0 ? "text-success" : ""}`}>{advogado.concluidos}</strong></div>
                       </div>
                       <PrazosAdvogado advogadoId={advogado.advogado_id} />
 

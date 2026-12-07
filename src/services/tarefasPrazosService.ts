@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { diasAte } from "@/lib/format";
 import { normalizarNumero } from "@/lib/numeracao";
-import { slaDeDataFatal } from "@/lib/sla";
+import { dataLimiteCritico, slaDeDataFatal } from "@/lib/sla";
 import type {
   AdvogadoCarga,
   CargaAdvogado,
@@ -10,12 +10,14 @@ import type {
   EtapaKanban,
   ID,
   ResultadoEsteira,
+  ResumoProdutividadeEquipe,
   ResumoUrgenciaEsteira,
   TarefaPrazo,
   TarefaPrazoInput,
   UrgenciaEsteira,
 } from "@/types";
 import { mensagemDeErro } from "./erros";
+import { buscarTodasAsLinhas } from "./paginacao";
 import { criarRepositorioSupabase } from "./repositorioSupabase";
 
 export const ETAPAS_KANBAN: EtapaKanban[] = ["fila", "redacao", "revisao", "pronto_protocolo", "concluido"];
@@ -106,11 +108,12 @@ export const tarefasPrazosService = {
   },
 
   async listarEsteira(consulta: ConsultaEsteira = {}): Promise<ResultadoEsteira> {
-    let query = supabase.from("tarefas_prazos").select(COLUNAS_EMBED).is("arquivado_em", null);
-    if (consulta.responsavelId) query = query.eq("advogado_id", consulta.responsavelId);
-    const { data, error } = await query;
-    if (error) throw new Error(mensagemDeErro(error));
-    const base = ((data ?? []) as unknown as TarefaComIntimacao[]).map(comTribunal);
+    const dados = await buscarTodasAsLinhas<TarefaComIntimacao>((inicio, fim) => {
+      let query = supabase.from("tarefas_prazos").select(COLUNAS_EMBED).is("arquivado_em", null);
+      if (consulta.responsavelId) query = query.eq("advogado_id", consulta.responsavelId);
+      return query.order("id").range(inicio, fim);
+    });
+    const base = dados.map(comTribunal);
     const ativas = base.filter((tarefa) => tarefa.etapa_kanban !== "concluido");
     const resumo: ResumoUrgenciaEsteira = {
       criticos: ativas.filter((t) => correspondeUrgencia(t, "criticos")).length,
@@ -153,15 +156,15 @@ export const tarefasPrazosService = {
   },
 
   async listarArquivadas(consulta: ConsultaArquivados): Promise<TarefaPrazo[]> {
-    let query = supabase.from("tarefas_prazos").select(COLUNAS_EMBED)
-      .not("arquivado_em", "is", null)
-      .gte("arquivado_em", `${consulta.de}T00:00:00-03:00`)
-      .lte("arquivado_em", `${consulta.ate}T23:59:59-03:00`)
-      .order("arquivado_em", { ascending: false });
-    if (consulta.responsavelId) query = query.eq("advogado_id", consulta.responsavelId);
-    const { data, error } = await query;
-    if (error) throw new Error(mensagemDeErro(error));
-    return ((data ?? []) as unknown as TarefaComIntimacao[]).map(comTribunal);
+    const dados = await buscarTodasAsLinhas<TarefaComIntimacao>((inicio, fim) => {
+      let query = supabase.from("tarefas_prazos").select(COLUNAS_EMBED)
+        .not("arquivado_em", "is", null)
+        .gte("arquivado_em", `${consulta.de}T00:00:00-03:00`)
+        .lte("arquivado_em", `${consulta.ate}T23:59:59-03:00`);
+      if (consulta.responsavelId) query = query.eq("advogado_id", consulta.responsavelId);
+      return query.order("arquivado_em", { ascending: false }).order("id").range(inicio, fim);
+    });
+    return dados.map(comTribunal);
   },
 
   async listarPorAdvogado(advogado_id: ID): Promise<TarefaPrazo[]> {
@@ -171,10 +174,11 @@ export const tarefasPrazosService = {
   },
 
   async buscarPorNumero(numero: string): Promise<TarefaPrazo[]> {
-    const { data, error } = await supabase.from("tarefas_prazos").select(COLUNAS_EMBED);
-    if (error) throw new Error(mensagemDeErro(error));
+    const dados = await buscarTodasAsLinhas<TarefaComIntimacao>((inicio, fim) =>
+      supabase.from("tarefas_prazos").select(COLUNAS_EMBED).order("id").range(inicio, fim),
+    );
     const chave = normalizarNumero(numero);
-    return ((data ?? []) as unknown as TarefaComIntimacao[]).map(comTribunal)
+    return dados.map(comTribunal)
       .filter((tarefa) => normalizarNumero(tarefa.numero_processo) === chave);
   },
 
@@ -188,11 +192,15 @@ export const tarefasPrazosService = {
   },
 
   async listarCriticos(): Promise<TarefaPrazo[]> {
-    const { data, error } = await supabase.from("tarefas_prazos").select(COLUNAS).neq("etapa_kanban", "concluido").is("arquivado_em", null);
+    const { data, error } = await supabase.from("tarefas_prazos").select(COLUNAS)
+      .neq("etapa_kanban", "concluido")
+      .is("arquivado_em", null)
+      .not("data_fatal", "is", null)
+      .lte("data_fatal", dataLimiteCritico())
+      .order("data_fatal")
+      .order("id");
     if (error) throw new Error(mensagemDeErro(error));
-    return ((data ?? []) as unknown as TarefaPrazo[]).map(normalizar)
-      .filter((tarefa) => slaDeDataFatal(tarefa.data_fatal).critico)
-      .sort((a, b) => (a.data_fatal ?? "").localeCompare(b.data_fatal ?? ""));
+    return ((data ?? []) as unknown as TarefaPrazo[]).map(normalizar);
   },
 
   async contarAtivas(): Promise<number> {
@@ -202,31 +210,34 @@ export const tarefasPrazosService = {
   },
 
   async obterCapacidade(): Promise<CargaAdvogado[]> {
-    const [advogados, tarefas] = await Promise.all([
+    const [advogados, resumo] = await Promise.all([
       supabase.from("advogados").select("id, nome_completo").eq("oculto_da_equipe", false),
-      supabase.from("tarefas_prazos").select(COLUNAS).neq("etapa_kanban", "concluido").is("arquivado_em", null),
+      supabase.rpc("resumo_produtividade_equipe", { p_limite_critico: dataLimiteCritico() }),
     ]);
     if (advogados.error) throw new Error(mensagemDeErro(advogados.error));
-    if (tarefas.error) throw new Error(mensagemDeErro(tarefas.error));
-    const abertas = ((tarefas.data ?? []) as unknown as TarefaPrazo[]).map(normalizar);
+    if (resumo.error) throw new Error(mensagemDeErro(resumo.error));
+    const porAdvogado = new Map(((resumo.data ?? []) as ResumoProdutividadeEquipe[]).map((linha) => [linha.advogado_id, linha]));
     return (advogados.data ?? []).map((advogado) => {
-      const proprias = abertas.filter((tarefa) => tarefa.advogado_id === advogado.id);
-      return { advogado_id: advogado.id, nome_completo: advogado.nome_completo, total: proprias.length, criticos: proprias.filter((tarefa) => slaDeDataFatal(tarefa.data_fatal).critico).length };
+      const produtividade = porAdvogado.get(advogado.id);
+      return {
+        advogado_id: advogado.id,
+        nome_completo: advogado.nome_completo,
+        total: produtividade?.em_aberto ?? 0,
+        criticos: produtividade?.criticos ?? 0,
+      };
     }).sort((a, b) => b.total - a.total);
   },
 
   async obterProdutividadeEquipe(): Promise<AdvogadoCarga[]> {
-    const [advogados, tarefas] = await Promise.all([
+    const [advogados, resumo] = await Promise.all([
       supabase.from("advogados").select("id, nome_completo, email_corporativo, oab_numero, oab_uf, perfil, ativo_distribuicao, oculto_da_equipe, cargo, data_ingresso"),
-      supabase.from("tarefas_prazos").select(COLUNAS),
+      supabase.rpc("resumo_produtividade_equipe", { p_limite_critico: dataLimiteCritico() }),
     ]);
     if (advogados.error) throw new Error(mensagemDeErro(advogados.error));
-    if (tarefas.error) throw new Error(mensagemDeErro(tarefas.error));
-    const todas = ((tarefas.data ?? []) as unknown as TarefaPrazo[]).map(normalizar);
+    if (resumo.error) throw new Error(mensagemDeErro(resumo.error));
+    const porAdvogado = new Map(((resumo.data ?? []) as ResumoProdutividadeEquipe[]).map((linha) => [linha.advogado_id, linha]));
     return (advogados.data ?? []).map((advogado) => {
-      const proprias = todas.filter((tarefa) => tarefa.advogado_id === advogado.id);
-      /* Tarefa arquivada saiu do quadro: não conta como carga em aberto. */
-      const abertas = proprias.filter((tarefa) => tarefa.etapa_kanban !== "concluido" && !tarefa.arquivado_em);
+      const produtividade = porAdvogado.get(advogado.id);
       return {
         advogado_id: advogado.id,
         nome_completo: advogado.nome_completo,
@@ -238,9 +249,9 @@ export const tarefasPrazosService = {
         oculto_da_equipe: advogado.oculto_da_equipe,
         cargo: advogado.cargo,
         data_ingresso: advogado.data_ingresso,
-        total_prazos: abertas.length,
-        criticos_48h: abertas.filter((tarefa) => slaDeDataFatal(tarefa.data_fatal).critico).length,
-        concluidos_mes: proprias.filter((tarefa) => tarefa.etapa_kanban === "concluido").length,
+        total_prazos: produtividade?.em_aberto ?? 0,
+        criticos_48h: produtividade?.criticos ?? 0,
+        concluidos: produtividade?.concluidos ?? 0,
       };
     }).filter((advogado) => !advogado.oculto_da_equipe || advogado.total_prazos > 0)
       .sort((a, b) => b.total_prazos - a.total_prazos);
