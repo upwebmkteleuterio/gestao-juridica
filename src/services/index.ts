@@ -13,4 +13,3 @@ export * from "./arquivosService";
 export * from "./relatoriosService";
 export * from "./meuEscritorioService";
 export * from "./pendenciasSemTarefaService";
-export * from "./correcaoPendenciasService";
