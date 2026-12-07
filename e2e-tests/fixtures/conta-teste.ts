@@ -172,6 +172,8 @@ export async function criarIntimacaoTeste(input: {
   numero: string;
   advogadoId?: string | null;
   status?: "triagem" | "fila" | "dispensado";
+  /** Origem da publicação: "djen" reproduz o que vem da captura oficial. */
+  origem?: "djen" | "manual";
   observacoes?: string | null;
   /**
    * Data de disponibilização do registro de apoio. Datas fora do período real
@@ -185,7 +187,7 @@ export async function criarIntimacaoTeste(input: {
       .from("intimacoes")
       .insert({
         numero_processo: input.numero.replace(/\D/g, ""),
-        origem: "manual",
+        origem: input.origem ?? "manual",
         status_fluxo: input.status ?? "triagem",
         advogado_id: input.advogadoId ?? null,
         observacoes: input.observacoes ?? null,

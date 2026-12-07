@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Building2,
+  ClipboardList,
   FileSignature,
   Kanban,
   LayoutDashboard,
@@ -27,6 +28,17 @@ export interface GrupoNavegacao {
 
 /** Estrutura da sidebar — módulos do Mapa de Fluxo com a estética do UI Kit. */
 export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
+  {
+    titulo: "Temporário",
+    itens: [
+      {
+        para: "/pendencias",
+        rotulo: "Pendências sem tarefa",
+        icone: ClipboardList,
+        perfis: ["admin"],
+      },
+    ],
+  },
   {
     titulo: "Operação",
     itens: [
@@ -85,6 +97,7 @@ export const GRUPOS_NAVEGACAO: GrupoNavegacao[] = [
 
 /** Descrição curta de cada módulo (usada no contexto e nas telas). */
 export const DESCRICAO_MODULOS: Record<string, string> = {
+  "/pendencias": "Lista temporária de publicações distribuídas sem tarefa na esteira.",
   "/painel":
     "Indicadores, caixa de entrada centralizada e organização da pauta.",
   "/esteira":

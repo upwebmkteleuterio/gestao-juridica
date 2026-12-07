@@ -17,6 +17,7 @@ import Equipe from "./pages/Equipe";
 import Relatorios from "./pages/Relatorios";
 import MeuEscritorio from "./pages/MeuEscritorio";
 import Iniciais from "./pages/Iniciais";
+import PendenciasSemTarefa from "./pages/PendenciasSemTarefa";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -44,6 +45,7 @@ const App = () => (
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
           <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
+            <Route path="/pendencias" element={<PendenciasSemTarefa />} />
             <Route path="/painel" element={<PainelIntimacoes />} />
             <Route path="/painel/distribuicao" element={<PainelIntimacoes />} />
             <Route path="/painel/publicacao/:id" element={<PainelIntimacoes />} />

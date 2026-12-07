@@ -12,3 +12,4 @@ export * from "./eventosAuditoriaService";
 export * from "./arquivosService";
 export * from "./relatoriosService";
 export * from "./meuEscritorioService";
+export * from "./pendenciasSemTarefaService";

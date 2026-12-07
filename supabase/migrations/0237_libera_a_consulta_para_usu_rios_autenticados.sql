@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.pendencias_sem_tarefa() TO authenticated
