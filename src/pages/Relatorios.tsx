@@ -3,11 +3,12 @@ import { Link } from "react-router-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, Download } from "lucide-react";
 import { Alert, Badge, Button, EmptyState, ErrorState, KpiCard, PageHeading, Panel, PanelHeader, Skeleton, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TableWrap } from "@/components/kit";
 import { ResumoProducaoModal } from "@/components/relatorios";
-import { useProducaoSemanal } from "@/hooks";
+import { useCorrecaoPendencias, useProducaoSemanal } from "@/hooks";
 import { useUiStore } from "@/store";
 import { baixarArquivo, gerarCsv } from "@/lib/exportar";
+import { formatarData, formatarNumeroProcesso } from "@/lib/format";
 import { dataArquivoSemana, obterSemana, proximaSemana, rotuloSemana, semanaAnterior } from "@/lib/semana";
-import type { LinhaProducaoSemanal } from "@/types";
+import type { LinhaProducaoSemanal, PendenciaSemTarefa } from "@/types";
 
 function variacaoTexto(valor: number): string {
   if (valor > 0) return `+${valor}`;
@@ -21,6 +22,33 @@ function baixarRelatorio(linhas: LinhaProducaoSemanal[], inicio: string, fim: st
   baixarArquivo(`MG-producao-semanal-${dataArquivoSemana(inicio)}-a-${dataArquivoSemana(fim, -1)}.csv`, conteudo);
 }
 
+// TEMPORÁRIO: exporta as publicações da correção de 07/12/2026 para conferência do gestor.
+function baixarCorrecaoPendencias(linhas: PendenciaSemTarefa[]) {
+  const cabecalhos = ["Processo", "Data da publicação", "Tipo do documento", "Tribunal / órgão", "Responsável", "Prazo extraído", "Data fatal", "Trecho do teor"];
+  const conteudo = gerarCsv(cabecalhos, linhas.map((linha) => {
+    const texto = linha.texto
+      ? new DOMParser().parseFromString(linha.texto, "text/html").body.textContent ?? ""
+      : "";
+    const trecho = texto.replace(/\s+/g, " ").trim();
+    const tribunalOrgao = [linha.tribunal_sigla, linha.orgao_julgador]
+      .filter((valor) => valor?.trim())
+      .join(" / ") || "—";
+    return [
+      formatarNumeroProcesso(linha.numero_processo),
+      formatarData(linha.data_disponibilizacao),
+      linha.tipo_documento || "—",
+      tribunalOrgao,
+      linha.responsavel || "—",
+      linha.prazo_extraido_texto || "—",
+      formatarData(linha.data_fatal_calculada),
+      trecho ? `${trecho.slice(0, 600)}${trecho.length > 600 ? "…" : ""}` : "—",
+    ];
+  }));
+  const hoje = new Date();
+  const dataHoje = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+  baixarArquivo(`MG-correcao-pendencias-${dataHoje}.csv`, conteudo);
+}
+
 export default function Relatorios() {
   const setFiltroEsteira = useUiStore((estado) => estado.setFiltroEsteira);
   const setFiltroIniciais = useUiStore((estado) => estado.setFiltroIniciais);
@@ -30,6 +58,7 @@ export default function Relatorios() {
   const anterior = semanaAnterior(semana);
   const seguinte = proximaSemana(semana);
   const consulta = useProducaoSemanal({ inicio: semana.inicio, fim: semana.fim, inicioAnterior: anterior.inicio, fimAnterior: anterior.fim });
+  const correcaoPendencias = useCorrecaoPendencias();
   const dados = consulta.data;
   const linhasAtencao = dados?.linhas.filter((linha) => linha.abertos + linha.iniciais_abertas > 0 && linha.protocolados + linha.iniciais === 0) ?? [];
 
@@ -43,6 +72,8 @@ export default function Relatorios() {
         <Button variant="secondary" disabled={seguinte.inicio.slice(0, 10) > atual.inicio.slice(0, 10)} onClick={() => setSemana(seguinte)} aria-label="Semana seguinte">Semana seguinte<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></Button>
         <Button variant="secondary" disabled={!dados || consulta.isError} onClick={() => setResumo({ advogadoId: null })}><Copy className="h-3.5 w-3.5" aria-hidden="true" />Copiar resumo da equipe</Button>
         <Button variant="primary" disabled={!dados || consulta.isError} onClick={() => dados && baixarRelatorio(dados.linhas, semana.inicio, semana.fim)}><Download className="h-3.5 w-3.5" aria-hidden="true" />Baixar planilha</Button>
+        {/* TEMPORÁRIO: remover após a conferência da correção de 07/12/2026. */}
+        <Button variant="secondary" disabled={!correcaoPendencias.data || correcaoPendencias.isError} onClick={() => correcaoPendencias.data && baixarCorrecaoPendencias(correcaoPendencias.data)}><Download className="h-3.5 w-3.5" aria-hidden="true" />Baixar as 194 corrigidas (Excel)</Button>
       </div>
     </Panel>
     {consulta.isLoading ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-28" />)}</div> : consulta.isError ? <Panel><ErrorState titulo="Não foi possível carregar o relatório" descricao="Verifique a conexão e tente novamente." onRetry={() => void consulta.refetch()} /></Panel> : <>
