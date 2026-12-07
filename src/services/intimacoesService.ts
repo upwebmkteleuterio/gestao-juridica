@@ -109,13 +109,16 @@ export const intimacoesService = {
   ...repositorio,
 
   async listarDoProcesso(numeroProcessoNormalizado: string): Promise<Intimacao[]> {
-    const { data, error } = await supabase.from("intimacoes")
-      .select(COLUNAS_TABELA)
-      .eq("numero_processo_normalizado", numeroProcessoNormalizado)
-      .order("data_disponibilizacao", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false });
-    if (error) throw new Error(mensagemDeErro(error));
-    return ((data ?? []) as unknown as Intimacao[]).map(normalizar);
+    const dados = await buscarTodasAsLinhas<Intimacao>((inicio, fim) =>
+      supabase.from("intimacoes")
+        .select(COLUNAS_TABELA)
+        .eq("numero_processo_normalizado", numeroProcessoNormalizado)
+        .order("data_disponibilizacao", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(inicio, fim),
+    );
+    return dados.map(normalizar);
   },
 
   async listar(consulta: ConsultaIntimacoes = {}): Promise<ResultadoConsultaIntimacoes> {

@@ -168,9 +168,14 @@ export const tarefasPrazosService = {
   },
 
   async listarPorAdvogado(advogado_id: ID): Promise<TarefaPrazo[]> {
-    const { data, error } = await supabase.from("tarefas_prazos").select(COLUNAS).eq("advogado_id", advogado_id).is("arquivado_em", null);
-    if (error) throw new Error(mensagemDeErro(error));
-    return ((data ?? []) as unknown as TarefaPrazo[]).map(normalizar);
+    const dados = await buscarTodasAsLinhas<TarefaPrazo>((inicio, fim) =>
+      supabase.from("tarefas_prazos").select(COLUNAS)
+        .eq("advogado_id", advogado_id)
+        .is("arquivado_em", null)
+        .order("id")
+        .range(inicio, fim),
+    );
+    return dados.map(normalizar);
   },
 
   async buscarPorNumero(numero: string): Promise<TarefaPrazo[]> {

@@ -23,7 +23,7 @@
 
 ## Tabelas e regras de acesso
 
-| Tabela ou view | Regra de acesso |
+| Tabela, view ou função | Regra de acesso |
 | --- | --- |
 | `advogados` | Usuários autenticados podem consultar o diretório necessário à operação do escritório. Inserção, alteração de perfil e manutenção administrativa são exclusivas de `admin`; a criação automática associada ao nascimento de usuário é realizada pelo gatilho confiável. |
 | `configuracoes_sistema` | Leitura para usuários autenticados quando necessária ao funcionamento compartilhado; alteração somente por `admin`. Não contém coluna de chave de API. |
@@ -32,7 +32,7 @@
 | `intimacoes` | Dados processuais compartilhados: todos os autenticados podem consultar e realizar as operações colaborativas previstas na triagem e distribuição, sem filtro por advogado. |
 | `tarefas_prazos` | Dados processuais compartilhados: todos os autenticados podem consultar e atualizar a esteira conforme as operações colaborativas; sem filtro por advogado. |
 | `eventos_auditoria` | Leitura para usuários autenticados; registro permitido aos usuários autenticados para rastrear suas operações. |
-| `view_produtividade_equipe` | Leitura para usuários autenticados conforme as permissões concedidas à view; reflete produtividade agregada da equipe. |
+| `resumo_produtividade_equipe()` | Leitura agregada por advogado (prazos em aberto, concluídos e críticos) para usuários autenticados; execução negada a visitantes anônimos. |
 
 As políticas efetivas do banco são a autoridade para acesso à Data API. A interface também esconde os controles administrativos de quem não é `admin`, mas isso não substitui RLS. Nenhuma regra acima autoriza acesso anônimo.
 
