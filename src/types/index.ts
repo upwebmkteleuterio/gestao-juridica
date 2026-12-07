@@ -12,4 +12,3 @@ export * from "./eventoAuditoria";
 export * from "./distribuicao";
 export * from "./relatorio";
 export * from "./sala";
-export * from "./pendenciaSemTarefa";

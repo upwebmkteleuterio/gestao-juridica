@@ -1,0 +1,1 @@
+DROP FUNCTION IF EXISTS public.pendencias_sem_tarefa()

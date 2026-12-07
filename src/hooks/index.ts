@@ -13,4 +13,3 @@ export * from "./useEventosAuditoria";
 export * from "./useSessao";
 export * from "./useRelatorios";
 export * from "./useMeuEscritorio";
-export * from "./usePendenciasSemTarefa";
